@@ -33,7 +33,7 @@ sealed interface Screen {
 }
 
 class ReaderViewModel(app: Application) : AndroidViewModel(app) {
-    private val store = Store(app)
+    private val store = Store.get(app)
     private val resolver get() = getApplication<Application>().contentResolver
 
     var screen: Screen by mutableStateOf(Screen.Home)
@@ -103,6 +103,16 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun savePosition(doc: PdfDoc, position: Position) = store.savePosition(doc.fileId, position)
+
+    /**
+     * Reloads what another window of the app may have changed meanwhile (recent files, night
+     * mode, this document's bookmarks). Called whenever this window comes back to the front.
+     */
+    fun refresh() {
+        recents = store.recents()
+        nightMode = store.nightMode
+        (screen as? Screen.Reader)?.let { bookmarks = loadBookmarks(it.doc) }
+    }
 
     fun addBookmark(doc: PdfDoc, position: Position) {
         store.addBookmark(doc.fileId, position)
