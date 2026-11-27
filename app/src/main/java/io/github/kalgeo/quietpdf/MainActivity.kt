@@ -56,16 +56,18 @@ private fun App(vm: ReaderViewModel, onExit: () -> Unit) {
     }
     when (val screen = vm.screen) {
         is Screen.Reader -> key(screen) {
-            ReaderScreen(
-                reader = screen,
-                nightMode = vm.nightMode,
-                onToggleNightMode = vm::toggleNightMode,
-                onBack = { if (screen.external) onExit() else vm.closeDocument() },
-                onPositionChanged = { vm.savePosition(screen.doc, it) },
-                bookmarks = vm.bookmarks,
-                onAddBookmark = { vm.addBookmark(screen.doc, it) },
-                onRemoveBookmark = { vm.removeBookmark(screen.doc, it) },
-            )
+            NightTheme(enabled = vm.nightMode) {
+                ReaderScreen(
+                    reader = screen,
+                    nightMode = vm.nightMode,
+                    onToggleNightMode = vm::toggleNightMode,
+                    onBack = { if (screen.external) onExit() else vm.closeDocument() },
+                    onPositionChanged = { vm.savePosition(screen.doc, it) },
+                    bookmarks = vm.bookmarks,
+                    onAddBookmark = { vm.addBookmark(screen.doc, it) },
+                    onRemoveBookmark = { vm.removeBookmark(screen.doc, it) },
+                )
+            }
         }
 
         else -> HomeScreen(

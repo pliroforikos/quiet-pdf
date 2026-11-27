@@ -3,6 +3,7 @@
 package io.github.kalgeo.quietpdf
 
 import android.graphics.RectF
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -44,6 +45,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -112,6 +115,40 @@ private const val NIGHT_SCALE = (NIGHT_PAGE - NIGHT_TEXT) / 255f
 private val NightPage = Color(0xFF222222)
 /** Behind and between the pages: a shade darker, so the pages' edges stay visible. */
 private val NightBackground = Color(0xFF1A1A1A)
+
+/**
+ * The reader's theme: the app's own while [enabled] is false; in night mode a dark one, whatever
+ * the system's theme, so the bars and dialogs go dark with the pages. The bars share the pages'
+ * grey. The system's status bar icons turn light to stay visible on the dark bar.
+ *
+ * The same [MaterialTheme] call either way, so switching keeps everything inside it (scroll
+ * position, zoom, search) rather than starting it again.
+ */
+@Composable
+fun NightTheme(enabled: Boolean, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val night = remember(context) {
+        val dark = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dynamicDarkColorScheme(context) else darkColorScheme()
+        dark.copy(surface = NightPage)
+    }
+
+    val window = LocalActivity.current?.window
+    val view = LocalView.current
+    DisposableEffect(window, view, enabled) {
+        if (window == null || !enabled) return@DisposableEffect onDispose { }
+        val controller = WindowCompat.getInsetsController(window, view)
+        val lightStatus = controller.isAppearanceLightStatusBars
+        val lightNavigation = controller.isAppearanceLightNavigationBars
+        controller.isAppearanceLightStatusBars = false
+        controller.isAppearanceLightNavigationBars = false
+        onDispose {
+            controller.isAppearanceLightStatusBars = lightStatus
+            controller.isAppearanceLightNavigationBars = lightNavigation
+        }
+    }
+
+    MaterialTheme(colorScheme = if (enabled) night else MaterialTheme.colorScheme, content = content)
+}
 
 /** Night mode: inverts the page, softened so white becomes very dark grey, not black. */
 private val NightFilter = ColorFilter.colorMatrix(
