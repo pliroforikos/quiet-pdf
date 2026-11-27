@@ -27,4 +27,10 @@
     <string name="source_code">Source code</string>
     <string name="close">Close</string>
     <string name="print">Print</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="bookmark_add_page">Bookmark page %1$d</string>
+    <string name="bookmark_remove_page">Remove the bookmark from page %1$d</string>
+    <string name="bookmark_page">Page %1$d</string>
+    <string name="bookmark_remove">Remove bookmark</string>
+    <string name="bookmarks_empty">No bookmarks yet. Add one to come back to a page later.</string>
 </resources>

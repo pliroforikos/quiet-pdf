@@ -25,4 +25,10 @@
     <string name="source_code">Πηγαίος κώδικας</string>
     <string name="close">Κλείσιμο</string>
     <string name="print">Εκτύπωση</string>
+    <string name="bookmarks">Σελιδοδείκτες</string>
+    <string name="bookmark_add_page">Σελιδοδείκτης στη σελίδα %1$d</string>
+    <string name="bookmark_remove_page">Αφαίρεση σελιδοδείκτη από τη σελίδα %1$d</string>
+    <string name="bookmark_page">Σελίδα %1$d</string>
+    <string name="bookmark_remove">Αφαίρεση σελιδοδείκτη</string>
+    <string name="bookmarks_empty">Δεν υπάρχουν σελιδοδείκτες ακόμα. Πρόσθεσε έναν για να γυρίσεις αργότερα σε μια σελίδα.</string>
 </resources>

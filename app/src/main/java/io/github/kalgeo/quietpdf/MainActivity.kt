@@ -62,6 +62,9 @@ private fun App(vm: ReaderViewModel, onExit: () -> Unit) {
                 onToggleNightMode = vm::toggleNightMode,
                 onBack = { if (screen.external) onExit() else vm.closeDocument() },
                 onPositionChanged = { vm.savePosition(screen.doc, it) },
+                bookmarks = vm.bookmarks,
+                onAddBookmark = { vm.addBookmark(screen.doc, it) },
+                onRemoveBookmark = { vm.removeBookmark(screen.doc, it) },
             )
         }
 

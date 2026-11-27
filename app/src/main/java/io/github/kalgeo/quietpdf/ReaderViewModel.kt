@@ -42,6 +42,9 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var nightMode by mutableStateOf(store.nightMode)
         private set
+    /** The open document's bookmarks, in page order. */
+    var bookmarks by mutableStateOf<List<Position>>(emptyList())
+        private set
     /** String resource of an error to show once, or null. */
     var error by mutableStateOf<Int?>(null)
         private set
@@ -80,7 +83,8 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 val saved = store.position(doc.fileId) ?: Position(store.takeLegacyPage(uri) ?: 0, 0f)
                 val start = saved.copy(page = saved.page.coerceIn(0, doc.pageCount - 1))
                 doc.loadSizesFrom(start.page)
-                screen = Screen.Reader(doc, uri, name, start, external)
+                bookmarks = loadBookmarks(doc)
+                screen =Screen.Reader(doc, uri, name, start, external)
             } catch (e: PdfOpenException) {
                 screen = Screen.Home
                 error = when (e.reason) {
@@ -99,6 +103,19 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun savePosition(doc: PdfDoc, position: Position) = store.savePosition(doc.fileId, position)
+
+    fun addBookmark(doc: PdfDoc, position: Position) {
+        store.addBookmark(doc.fileId, position)
+        bookmarks = loadBookmarks(doc)
+    }
+
+    fun removeBookmark(doc: PdfDoc, page: Int) {
+        store.removeBookmark(doc.fileId, page)
+        bookmarks = loadBookmarks(doc)
+    }
+
+    /** Leaves out pages the document doesn't have (two files can share an id, rarely). */
+    private fun loadBookmarks(doc: PdfDoc) = store.bookmarks(doc.fileId).filter { it.page in 0 until doc.pageCount }
 
     fun toggleNightMode() {
         nightMode = !nightMode

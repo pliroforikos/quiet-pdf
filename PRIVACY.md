@@ -19,6 +19,7 @@ device:
 
 - the list of recently opened files (their names and locations),
 - the last page you read in each file,
+- the bookmarks you add in each file,
 - whether night mode is on.
 
 When another app shares a PDF as a stream instead of a file, a temporary copy is kept in the

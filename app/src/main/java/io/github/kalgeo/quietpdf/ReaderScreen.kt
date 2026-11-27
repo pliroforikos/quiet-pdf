@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -32,7 +33,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Print
@@ -114,6 +117,9 @@ fun ReaderScreen(
     onToggleNightMode: () -> Unit,
     onBack: () -> Unit,
     onPositionChanged: (Position) -> Unit,
+    bookmarks: List<Position>,
+    onAddBookmark: (Position) -> Unit,
+    onRemoveBookmark: (page: Int) -> Unit,
 ) {
     val doc = reader.doc
     val context = LocalContext.current
@@ -121,7 +127,19 @@ fun ReaderScreen(
     val zoom = remember(listState) { ZoomState(listState) }
     val scope = rememberCoroutineScope()
     var showGoTo by rememberSaveable { mutableStateOf(false) }
+    var showBookmarks by rememberSaveable { mutableStateOf(false) }
     val currentPage by remember(zoom) { derivedStateOf { zoom.currentPage(doc.pageCount) } }
+    val bookmarkedPages = remember(bookmarks) { bookmarks.mapTo(HashSet()) { it.page } }
+
+    /** Scrolls to [position]: its page, and the spot inside the page when it has one. */
+    suspend fun goTo(position: Position) {
+        zoom.jumpTo(position.page)
+        if (position.fraction > 0f) {
+            val size = doc.loadPageSize(position.page)
+            withFrameNanos { } // let the list lay the page out at its real size first
+            zoom.restore(position, zoom.viewport.width.toFloat() * size.height / size.width)
+        }
+    }
 
     val search = remember(doc) { SearchState(doc) }
     val selection = remember(doc, zoom) { SelectionState(doc, zoom) }
@@ -232,7 +250,9 @@ fun ReaderScreen(
                         translationY = zoom.offsetY
                     },
             ) {
-                items(doc.pageCount, key = { it }) { index -> PageView(doc, index, zoom, search, selection, nightMode) }
+                items(doc.pageCount, key = { it }) { index ->
+                    PageView(doc, index, zoom, search, selection, nightMode, bookmarked = index in bookmarkedPages)
+                }
             }
         }
 
@@ -257,6 +277,12 @@ fun ReaderScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showBookmarks = true }) {
+                        Icon(
+                            if (currentPage in bookmarkedPages) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                            stringResource(R.string.bookmarks),
+                        )
+                    }
                     IconButton(onClick = { printPdf(context, reader.uri, doc.copy, reader.name) }) {
                         Icon(Icons.Outlined.Print, stringResource(R.string.print))
                     }
@@ -297,6 +323,24 @@ fun ReaderScreen(
                 )
             }
         }
+    }
+
+    if (showBookmarks) {
+        BookmarksDialog(
+            bookmarks = bookmarks,
+            currentPage = currentPage,
+            onAdd = {
+                // The exact spot when the top of the screen is on that page, else its top.
+                val here = zoom.position()?.takeIf { it.page == currentPage } ?: Position(currentPage, 0f)
+                onAddBookmark(here)
+            },
+            onRemove = onRemoveBookmark,
+            onGo = { position ->
+                showBookmarks = false
+                scope.launch { goTo(position) }
+            },
+            onDismiss = { showBookmarks = false },
+        )
     }
 
     if (showGoTo) {
@@ -340,6 +384,7 @@ private fun PageView(
     search: SearchState,
     selection: SelectionState,
     nightMode: Boolean,
+    bookmarked: Boolean,
 ) {
     val pageSize = doc.pageSize(index)
     val baseWidth = zoom.viewport.width
@@ -377,6 +422,15 @@ private fun PageView(
         }
         MatchHighlights(search, index, pageSize)
         SelectionHighlight(selection, index, pageSize)
+        if (bookmarked) {
+            // A ribbon hanging from the page's top edge marks a bookmarked page.
+            Icon(
+                Icons.Filled.Bookmark,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.align(Alignment.TopEnd).padding(end = 16.dp).size(28.dp),
+            )
+        }
     }
 }
 

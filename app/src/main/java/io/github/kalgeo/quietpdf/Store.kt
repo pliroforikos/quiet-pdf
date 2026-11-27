@@ -16,7 +16,10 @@ data class Recent(val uri: Uri, val name: String)
  */
 data class Position(val page: Int, val fraction: Float)
 
-/** Small persistent settings: night mode, recent files and where reading stopped in each file. */
+/**
+ * Small persistent settings: night mode, recent files, where reading stopped in each file and
+ * each file's bookmarks.
+ */
 class Store(context: Context) {
     private val prefs = context.getSharedPreferences("reader", Context.MODE_PRIVATE)
 
@@ -37,6 +40,54 @@ class Store(context: Context) {
         val array = JSONArray()
         for ((id, p) in positions) array.put(JSONArray().put(id).put(p.page).put(p.fraction.toDouble()))
         prefs.edit { putString("positions", array.toString()) }
+    }
+
+    /**
+     * Bookmarks by file id ([PdfDoc.fileId]), each file's in page order, at most one per page.
+     * Unlike reading positions they are never dropped to make room: the reader put them there.
+     */
+    private val bookmarks = loadBookmarks()
+
+    fun bookmarks(fileId: String): List<Position> = bookmarks[fileId].orEmpty()
+
+    /** Bookmarks [position]'s page, replacing any bookmark already on it. */
+    fun addBookmark(fileId: String, position: Position) {
+        val list = bookmarks(fileId).filter { it.page != position.page } + position
+        bookmarks[fileId] = list.sortedBy { it.page }
+        writeBookmarks()
+    }
+
+    fun removeBookmark(fileId: String, page: Int) {
+        val list = bookmarks(fileId).filter { it.page != page }
+        if (list.isEmpty()) bookmarks.remove(fileId) else bookmarks[fileId] = list
+        writeBookmarks()
+    }
+
+    private fun writeBookmarks() {
+        val json = JSONObject()
+        for ((id, list) in bookmarks) {
+            val array = JSONArray()
+            list.forEach { array.put(JSONArray().put(it.page).put(it.fraction.toDouble())) }
+            json.put(id, array)
+        }
+        prefs.edit { putString("bookmarks", json.toString()) }
+    }
+
+    private fun loadBookmarks(): HashMap<String, List<Position>> {
+        val map = HashMap<String, List<Position>>()
+        try {
+            val json = JSONObject(prefs.getString("bookmarks", "{}") ?: "{}")
+            for (id in json.keys()) {
+                val array = json.getJSONArray(id)
+                map[id] = List(array.length()) { i ->
+                    val entry = array.getJSONArray(i)
+                    Position(entry.getInt(0), entry.getDouble(1).toFloat())
+                }
+            }
+        } catch (e: Exception) {
+            // Unreadable: start with no bookmarks.
+        }
+        return map
     }
 
     /**
