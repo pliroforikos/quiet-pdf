@@ -97,13 +97,29 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** Night mode: inverts the page, softened so white becomes dark grey rather than pure black. */
+/*
+ * Night mode colours, chosen to be easy on the eyes rather than stark: the page is a very dark
+ * grey instead of near-black, and the text a soft light grey instead of near-white. Their
+ * contrast is still about 11:1, well above the 4.5:1 that text needs.
+ */
+/** What a white page becomes (#222222). */
+private const val NIGHT_PAGE = 34f
+/** What black text becomes (#D6D6D6). */
+private const val NIGHT_TEXT = 214f
+/** Maps 0 to [NIGHT_TEXT] and 255 to [NIGHT_PAGE], every shade in between in proportion. */
+private const val NIGHT_SCALE = (NIGHT_PAGE - NIGHT_TEXT) / 255f
+/** The page's colour before its image arrives, the same as a rendered blank page. */
+private val NightPage = Color(0xFF222222)
+/** Behind and between the pages: a shade darker, so the pages' edges stay visible. */
+private val NightBackground = Color(0xFF1A1A1A)
+
+/** Night mode: inverts the page, softened so white becomes very dark grey, not black. */
 private val NightFilter = ColorFilter.colorMatrix(
     ColorMatrix(
         floatArrayOf(
-            -0.85f, 0f, 0f, 0f, 235f,
-            0f, -0.85f, 0f, 0f, 235f,
-            0f, 0f, -0.85f, 0f, 235f,
+            NIGHT_SCALE, 0f, 0f, 0f, NIGHT_TEXT,
+            0f, NIGHT_SCALE, 0f, 0f, NIGHT_TEXT,
+            0f, 0f, NIGHT_SCALE, 0f, NIGHT_TEXT,
             0f, 0f, 0f, 1f, 0f,
         )
     )
@@ -210,7 +226,7 @@ fun ReaderScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(if (nightMode) Color(0xFF0E0E0E) else Color(0xFFE3E3E3))
+            .background(if (nightMode) NightBackground else Color(0xFFE3E3E3))
     ) {
         Box(
             Modifier
@@ -409,7 +425,7 @@ private fun PageView(
         Modifier
             .fillMaxWidth()
             .aspectRatio(pageSize.width.toFloat() / pageSize.height)
-            .background(if (nightMode) Color(0xFF141414) else Color.White)
+            .background(if (nightMode) NightPage else Color.White)
     ) {
         bitmap?.let {
             Image(
