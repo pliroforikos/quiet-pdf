@@ -53,14 +53,6 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         closeDocument()
         screen = Screen.Loading
         loadJob = viewModelScope.launch {
-            // Files picked with the system picker (and some shared from other apps) can be kept
-            // readable across restarts; only those go into the recent list.
-            val persisted = try {
-                resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                true
-            } catch (e: SecurityException) {
-                false
-            }
             try {
                 val name = withContext(Dispatchers.IO) { displayName(uri) }
                 // A load can be cancelled (another file opened meanwhile). Let the open finish
@@ -69,6 +61,17 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 if (!isActive) {
                     doc.close()
                     return@launch
+                }
+                // Files picked with the system picker (and some shared from other apps) can be
+                // kept readable across restarts; only those go into the recent list. Taken only
+                // now that the file has opened: a grant kept for a file that failed to open, or
+                // whose load was cancelled, would never be released, and the system allows an
+                // app only a limited number of them.
+                val persisted = try {
+                    resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    true
+                } catch (e: SecurityException) {
+                    false
                 }
                 if (persisted) {
                     store.addRecent(Recent(uri, name)).forEach { release(it.uri) }
