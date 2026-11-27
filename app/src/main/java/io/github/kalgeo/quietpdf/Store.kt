@@ -19,8 +19,13 @@ data class Position(val page: Int, val fraction: Float)
 /**
  * Small persistent settings: night mode, recent files, where reading stopped in each file and
  * each file's bookmarks.
+ *
+ * One per process ([get]): positions and bookmarks are kept in memory and written out whole,
+ * so with one copy per window (the app opened from the launcher, and again by another app
+ * opening a PDF) each window would write its stale copy over what the other had saved.
+ * Used on the main thread only.
  */
-class Store(context: Context) {
+class Store private constructor(context: Context) {
     private val prefs = context.getSharedPreferences("reader", Context.MODE_PRIVATE)
 
     /** Reading positions by file id ([PdfDoc.fileId]), least recently saved first. */
@@ -141,8 +146,14 @@ class Store(context: Context) {
         return map
     }
 
-    private companion object {
-        const val MAX_RECENTS = 20
-        const val MAX_POSITIONS = 500
+    companion object {
+        private const val MAX_RECENTS = 20
+        private const val MAX_POSITIONS = 500
+
+        private var instance: Store? = null
+
+        /** The process's one [Store]. */
+        fun get(context: Context): Store =
+            instance ?: Store(context.applicationContext).also { instance = it }
     }
 }
