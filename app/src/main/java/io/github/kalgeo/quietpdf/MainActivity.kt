@@ -2,6 +2,7 @@
 
 package io.github.kalgeo.quietpdf
 
+import android.content.ContentResolver
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -40,7 +41,11 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
-        intent.data?.let { vm.open(it, external = true) }
+        val uri = intent.data ?: return
+        // Only content URIs, as the intent filter says. An explicit intent skips the filter, and
+        // a file:// URI would be opened with this app's own rights, its private files included.
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT) return
+        vm.open(uri, external = true)
     }
 }
 
