@@ -1,6 +1,6 @@
 # Quiet PDF Reader
 
-A small PDF reader for Android that just opens your PDFs.
+A small PDF and EPUB reader for Android, with a library of the books you are reading.
 
 No ads, no tracking, no accounts. The app has no internet permission, so it cannot send
 anything anywhere.
@@ -21,25 +21,46 @@ manager to install apps.
 
 ## Features
 
+**Library and bookmarks**
+
+- A library on the home screen: the covers of the books you have bookmarked, each with its
+  progress, opening at the bookmark you added last
+- One tap bookmarks the page you are reading, or takes the bookmark off, with Undo
+- The bookmarks of a book in a list, each with a picture of its page and when you added it
+- Remembers exactly where you stopped in each file, however you open it next time
+
+**PDF**
+
 - Continuous vertical scrolling with pinch and double-tap zoom; pages are re-rendered sharper when you zoom in
-- Full-screen reading: the bars hide as soon as you scroll and come back with a tap
 - Text search with highlighted results (Android 15 and newer)
-- Night mode
 - Select and copy text: long-press a word, drag the handles (Android 15+)
 - Printing, through Android's own print dialog (printers or Save as PDF)
 - Go to page, by number or with a slider
-- Remembers exactly where you stopped in each file, however you open it next time
-- Recent files list
-- Shows up in "Open with" for PDFs in other apps
+
+**EPUB** (EPUB 2 and 3)
+
+- Chapter by chapter reading, scrolling down, with previous and next chapter
+- Table of contents, links between chapters, the book's own cover in the library
+- Text size from 70% to 220%
+
+**Everywhere**
+
+- Full-screen reading: the bars hide as soon as you scroll and come back with a tap
+- Night mode with soft dark grey pages, for the library too
+- Shows up in "Open with" for PDFs and EPUBs in other apps
 - English and Greek interface
 
-Not supported: password-protected PDFs, annotations, form filling.
+Not supported: password-protected PDFs, EPUBs with copy protection (DRM), search in EPUBs,
+annotations, form filling.
 
 ## Requirements
 
-Android 8.0 (API 26) or newer. Text search needs Android 15 (API 35) or newer, because it
-uses the search built into the platform PDF renderer; on older versions the search button
-is hidden and everything else works.
+Android 8.0 (API 26) or newer. Text search in PDFs needs Android 15 (API 35) or newer,
+because it uses the search built into the platform PDF renderer; on older versions the
+search button is hidden and everything else works.
+
+EPUBs are shown in Android's WebView with JavaScript turned off and no access to files or
+the network: a book's pages can only load what is inside the book.
 
 ## Privacy
 
@@ -64,9 +85,11 @@ debug version instead:
 
 ## Ελληνικά
 
-Το Quiet PDF Reader είναι ένας μικρός αναγνώστης PDF για Android που απλώς ανοίγει τα PDF
-σου: χωρίς διαφημίσεις, χωρίς παρακολούθηση, χωρίς λογαριασμούς και χωρίς πρόσβαση στο
-internet. Τα μενού της εφαρμογής είναι και στα ελληνικά. Κατέβασε το APK από την
+Το Quiet PDF Reader είναι ένας μικρός αναγνώστης PDF και EPUB για Android: χωρίς
+διαφημίσεις, χωρίς παρακολούθηση, χωρίς λογαριασμούς και χωρίς πρόσβαση στο internet. Τα
+βιβλία στα οποία βάζεις σελιδοδείκτη εμφανίζονται ως εξώφυλλα στη βιβλιοθήκη της αρχικής
+οθόνης και ανοίγουν στον τελευταίο σελιδοδείκτη. Τα μενού της εφαρμογής είναι και στα
+ελληνικά. Κατέβασε το APK από την
 [τελευταία έκδοση](https://github.com/KalGeo/quiet-pdf/releases/latest).
 
 ## License
