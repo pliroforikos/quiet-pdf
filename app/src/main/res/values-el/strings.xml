@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="open_pdf">Άνοιγμα PDF</string>
-    <string name="recent">Πρόσφατα</string>
-    <string name="empty_hint">Άνοιξε ένα αρχείο PDF για να ξεκινήσεις</string>
-    <string name="remove">Αφαίρεση από τη λίστα</string>
     <string name="back">Πίσω</string>
     <string name="night_mode">Νυχτερινή λειτουργία</string>
     <string name="go_to_page">Μετάβαση σε σελίδα</string>
@@ -26,9 +23,27 @@
     <string name="close">Κλείσιμο</string>
     <string name="print">Εκτύπωση</string>
     <string name="bookmarks">Σελιδοδείκτες</string>
-    <string name="bookmark_add_page">Σελιδοδείκτης στη σελίδα %1$d</string>
     <string name="bookmark_remove_page">Αφαίρεση σελιδοδείκτη από τη σελίδα %1$d</string>
     <string name="bookmark_page">Σελίδα %1$d</string>
     <string name="bookmark_remove">Αφαίρεση σελιδοδείκτη</string>
-    <string name="bookmarks_empty">Δεν υπάρχουν σελιδοδείκτες ακόμα. Πρόσθεσε έναν για να γυρίσεις αργότερα σε μια σελίδα.</string>
+    <string name="library">Βιβλιοθήκη</string>
+    <string name="library_empty_title">Η βιβλιοθήκη σου είναι άδεια</string>
+    <string name="library_empty_text">Άνοιξε ένα PDF και βάλε σελιδοδείκτη στη σελίδα που διαβάζεις. Το βιβλίο θα σε περιμένει εδώ, σε εκείνη τη σελίδα.</string>
+    <string name="library_empty_hint">Το κουμπί σελιδοδείκτη είναι επάνω, στον αναγνώστη.</string>
+    <string name="open_at_bookmark">Άνοιγμα στον σελιδοδείκτη</string>
+    <string name="page_of">Σελίδα %1$d από %2$d</string>
+    <string name="book_options">Επιλογές για «%1$s»</string>
+    <string name="remove_book">Αφαίρεση από τη βιβλιοθήκη</string>
+    <string name="remove_book_title">Αφαίρεση από τη βιβλιοθήκη;</string>
+    <string name="remove_book_text">Το «%1$s» και οι σελιδοδείκτες του θα φύγουν από τη βιβλιοθήκη. Το ίδιο το αρχείο μένει εκεί που είναι.</string>
+    <string name="remove_book_confirm">Αφαίρεση</string>
+    <string name="bookmark_add">Σελιδοδείκτης σε αυτή τη σελίδα</string>
+    <string name="bookmark_added">Σελιδοδείκτης στη σελίδα %1$d</string>
+    <string name="bookmark_removed">Ο σελιδοδείκτης της σελίδας %1$d αφαιρέθηκε</string>
+    <string name="undo">Αναίρεση</string>
+    <string name="bookmarks_empty_title">Δεν υπάρχουν σελιδοδείκτες σε αυτό το βιβλίο</string>
+    <string name="bookmarks_empty_text">Πάτα το κουμπί σελιδοδείκτη επάνω για να κρατήσεις τη σελίδα που διαβάζεις.</string>
+    <string name="go_to_bookmark">Μετάβαση στον σελιδοδείκτη</string>
+    <string name="bookmark_here">Είσαι εδώ</string>
+    <string name="more_options">Περισσότερες επιλογές</string>
 </resources>

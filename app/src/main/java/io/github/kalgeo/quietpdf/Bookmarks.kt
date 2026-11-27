@@ -2,93 +2,188 @@
 
 package io.github.kalgeo.quietpdf
 
+import android.text.format.DateUtils
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.BookmarkAdd
-import androidx.compose.material.icons.outlined.BookmarkRemove
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
+private val ThumbWidth = 52.dp
+
 /**
- * The document's bookmarks: add or remove one on [currentPage], jump to one, remove one.
- * At most one bookmark per page; [bookmarks] is in page order.
+ * The document's bookmarks, in a sheet from the bottom: each with a picture of its page, when
+ * it was added, and whether the reader is on that page now. Tapping one goes there.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BookmarksDialog(
-    bookmarks: List<Position>,
+fun BookmarksSheet(
+    doc: PdfDoc,
+    bookmarks: List<Bookmark>,
     currentPage: Int,
-    onAdd: () -> Unit,
-    onRemove: (page: Int) -> Unit,
-    onGo: (Position) -> Unit,
+    nightMode: Boolean,
+    onGo: (Bookmark) -> Unit,
+    onRemove: (Bookmark) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val marked = bookmarks.any { it.page == currentPage }
-
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.bookmarks)) },
-        text = {
-            Column {
-                if (marked) {
-                    TextButton(onClick = { onRemove(currentPage) }) {
-                        Icon(Icons.Outlined.BookmarkRemove, null, Modifier.padding(end = 8.dp))
-                        Text(stringResource(R.string.bookmark_remove_page, currentPage + 1))
-                    }
-                } else {
-                    TextButton(onClick = onAdd) {
-                        Icon(Icons.Outlined.BookmarkAdd, null, Modifier.padding(end = 8.dp))
-                        Text(stringResource(R.string.bookmark_add_page, currentPage + 1))
-                    }
-                }
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Text(
+            stringResource(R.string.bookmarks),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+        )
 
-                if (bookmarks.isEmpty()) {
-                    Text(
-                        stringResource(R.string.bookmarks_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 12.dp),
+        if (bookmarks.isEmpty()) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(
+                    Icons.Outlined.BookmarkBorder,
+                    null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(48.dp),
+                )
+                Text(
+                    stringResource(R.string.bookmarks_empty_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    stringResource(R.string.bookmarks_empty_text),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        } else {
+            LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+                items(bookmarks, key = { it.page }) { bookmark ->
+                    BookmarkRow(
+                        doc = doc,
+                        bookmark = bookmark,
+                        here = bookmark.page == currentPage,
+                        nightMode = nightMode,
+                        onGo = { onGo(bookmark) },
+                        onRemove = { onRemove(bookmark) },
                     )
-                } else {
-                    LazyColumn(Modifier.padding(top = 8.dp).heightIn(max = 320.dp)) {
-                        items(bookmarks, key = { it.page }) { bookmark ->
-                            ListItem(
-                                headlineContent = { Text(stringResource(R.string.bookmark_page, bookmark.page + 1)) },
-                                leadingContent = {
-                                    Icon(Icons.Filled.Bookmark, null, tint = MaterialTheme.colorScheme.primary)
-                                },
-                                trailingContent = {
-                                    IconButton(onClick = { onRemove(bookmark.page) }) {
-                                        Icon(Icons.Filled.Close, stringResource(R.string.bookmark_remove))
-                                    }
-                                },
-                                // The dialog has its own surface colour; a list item's would show as a band.
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                modifier = Modifier.clickable { onGo(bookmark) },
-                            )
-                        }
-                    }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
-        },
-    )
+        }
+    }
+}
+
+@Composable
+private fun BookmarkRow(
+    doc: PdfDoc,
+    bookmark: Bookmark,
+    here: Boolean,
+    nightMode: Boolean,
+    onGo: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val page = bookmark.page + 1
+    val pageText = stringResource(R.string.bookmark_page, page)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = stringResource(R.string.go_to_bookmark), role = Role.Button, onClick = onGo)
+            .padding(start = 24.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PageThumbnail(doc, bookmark.page, nightMode)
+
+        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+            Text(pageText, style = MaterialTheme.typography.titleMedium)
+            if (bookmark.time > 0) {
+                Text(
+                    DateUtils.getRelativeTimeSpanString(
+                        bookmark.time,
+                        System.currentTimeMillis(),
+                        DateUtils.MINUTE_IN_MILLIS,
+                    ).toString(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (here) {
+                Text(
+                    stringResource(R.string.bookmark_here),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+
+        IconButton(onClick = onRemove) {
+            Icon(Icons.Outlined.Delete, stringResource(R.string.bookmark_remove_page, page))
+        }
+    }
+}
+
+/** A small picture of page [index], as the reader shows it (inverted in night mode). */
+@Composable
+private fun PageThumbnail(doc: PdfDoc, index: Int, nightMode: Boolean) {
+    val widthPx = with(LocalDensity.current) { ThumbWidth.roundToPx() }
+    val image by produceState<ImageBitmap?>(null, doc, index, widthPx) {
+        value = doc.render(index, widthPx)?.asImageBitmap()
+    }
+    val size = doc.pageSize(index)
+    Box(
+        Modifier
+            .size(ThumbWidth, ThumbWidth * (size.height.toFloat() / size.width).coerceIn(0.5f, 2f))
+            .clip(RoundedCornerShape(4.dp))
+            .background(if (nightMode) NightPage else Color.White)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp))
+    ) {
+        image?.let {
+            Image(
+                it,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                colorFilter = if (nightMode) NightFilter else null,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+    }
 }

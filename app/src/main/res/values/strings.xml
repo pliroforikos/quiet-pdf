@@ -2,9 +2,6 @@
 <resources>
     <string name="app_name">Quiet PDF</string>
     <string name="open_pdf">Open PDF</string>
-    <string name="recent">Recent</string>
-    <string name="empty_hint">Open a PDF file to start reading</string>
-    <string name="remove">Remove from list</string>
     <string name="back">Back</string>
     <string name="night_mode">Night mode</string>
     <string name="go_to_page">Go to page</string>
@@ -28,9 +25,27 @@
     <string name="close">Close</string>
     <string name="print">Print</string>
     <string name="bookmarks">Bookmarks</string>
-    <string name="bookmark_add_page">Bookmark page %1$d</string>
     <string name="bookmark_remove_page">Remove the bookmark from page %1$d</string>
     <string name="bookmark_page">Page %1$d</string>
     <string name="bookmark_remove">Remove bookmark</string>
-    <string name="bookmarks_empty">No bookmarks yet. Add one to come back to a page later.</string>
+    <string name="library">Library</string>
+    <string name="library_empty_title">Your library is empty</string>
+    <string name="library_empty_text">Open a PDF and bookmark the page you’re reading. The book will wait for you here, at that page.</string>
+    <string name="library_empty_hint">The bookmark button is at the top of the reader.</string>
+    <string name="open_at_bookmark">Open at the bookmark</string>
+    <string name="page_of">Page %1$d of %2$d</string>
+    <string name="book_options">Options for %1$s</string>
+    <string name="remove_book">Remove from library</string>
+    <string name="remove_book_title">Remove from library?</string>
+    <string name="remove_book_text">“%1$s” and its bookmarks will leave the library. The file itself stays where it is.</string>
+    <string name="remove_book_confirm">Remove</string>
+    <string name="bookmark_add">Bookmark this page</string>
+    <string name="bookmark_added">Bookmarked page %1$d</string>
+    <string name="bookmark_removed">Removed the bookmark from page %1$d</string>
+    <string name="undo">Undo</string>
+    <string name="bookmarks_empty_title">No bookmarks in this book yet</string>
+    <string name="bookmarks_empty_text">Tap the bookmark button at the top to keep the page you’re reading.</string>
+    <string name="go_to_bookmark">Go to the bookmark</string>
+    <string name="bookmark_here">You are here</string>
+    <string name="more_options">More options</string>
 </resources>

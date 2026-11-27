@@ -3,6 +3,7 @@
 package io.github.kalgeo.quietpdf
 
 import android.app.Application
+import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -25,39 +26,59 @@ sealed interface Screen {
         val doc: PdfDoc,
         val uri: Uri,
         val name: String,
-        /** Where reading stopped last time. */
+        /** Where to open: where reading stopped last time, or the bookmark it was opened at. */
         val start: Position,
         /** Opened from another app: Back returns there instead of to our home screen. */
         val external: Boolean,
     ) : Screen
 }
 
+/** A book on the library shelf, with the bookmark it opens at: the one added last. */
+class ShelfItem(val book: Book, val latest: Bookmark)
+
 class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store.get(app)
+    private val files = LibraryFiles(app)
     private val resolver get() = getApplication<Application>().contentResolver
 
     var screen: Screen by mutableStateOf(Screen.Home)
         private set
-    var recents by mutableStateOf(store.recents())
+    /** The library: books with bookmarks, the most recently bookmarked first. */
+    var shelf by mutableStateOf<List<ShelfItem>>(emptyList())
         private set
     var nightMode by mutableStateOf(store.nightMode)
         private set
     /** The open document's bookmarks, in page order. */
-    var bookmarks by mutableStateOf<List<Position>>(emptyList())
+    var bookmarks by mutableStateOf<List<Bookmark>>(emptyList())
         private set
     /** String resource of an error to show once, or null. */
     var error by mutableStateOf<Int?>(null)
         private set
 
     private var loadJob: Job? = null
+    /** Books being added to the library (cover, copy or permission), by file id. */
+    private val adding = HashSet<String>()
 
-    fun open(uri: Uri, external: Boolean = false) {
+    init {
+        // Builds before 1.1 kept a permission for every recent file; the library replaced that
+        // list, so give back the ones no book uses.
+        val used = store.library().map { it.uri }.toSet()
+        store.takeLegacyRecents().filter { it !in used }.forEach(::release)
+        pruneLibrary()
+        shelf = loadShelf()
+    }
+
+    /**
+     * Opens [uri]. [name] overrides the name the file's provider gives (the library knows its
+     * books' names; its own copies have none). [startAt] overrides where reading stopped.
+     */
+    fun open(uri: Uri, external: Boolean = false, name: String? = null, startAt: Position? = null) {
         if ((screen as? Screen.Reader)?.uri == uri) return
         closeDocument()
         screen = Screen.Loading
         loadJob = viewModelScope.launch {
             try {
-                val name = withContext(Dispatchers.IO) { displayName(uri) }
+                val title = name ?: withContext(Dispatchers.IO) { displayName(uri) }
                 // A load can be cancelled (another file opened meanwhile). Let the open finish
                 // regardless, so its document is never dropped unclosed, then close it here.
                 val doc = withContext(NonCancellable) { PdfDoc.open(getApplication(), uri) }
@@ -65,26 +86,14 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                     doc.close()
                     return@launch
                 }
-                // Files picked with the system picker (and some shared from other apps) can be
-                // kept readable across restarts; only those go into the recent list. Taken only
-                // now that the file has opened: a grant kept for a file that failed to open, or
-                // whose load was cancelled, would never be released, and the system allows an
-                // app only a limited number of them.
-                val persisted = try {
-                    resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    true
-                } catch (e: SecurityException) {
-                    false
-                }
-                if (persisted) {
-                    store.addRecent(Recent(uri, name)).forEach { release(it.uri) }
-                    recents = store.recents()
-                }
-                val saved = store.position(doc.fileId) ?: Position(store.takeLegacyPage(uri) ?: 0, 0f)
+                val saved = startAt ?: store.position(doc.fileId) ?: Position(store.takeLegacyPage(uri) ?: 0, 0f)
                 val start = saved.copy(page = saved.page.coerceIn(0, doc.pageCount - 1))
                 doc.loadSizesFrom(start.page)
                 bookmarks = loadBookmarks(doc)
-                screen =Screen.Reader(doc, uri, name, start, external)
+                val reader = Screen.Reader(doc, uri, title, start, external)
+                screen = reader
+                // Bookmarks from before the library existed: put their book on the shelf now.
+                if (bookmarks.isNotEmpty() && store.book(doc.fileId) == null) addToLibrary(reader)
             } catch (e: PdfOpenException) {
                 screen = Screen.Home
                 error = when (e.reason) {
@@ -96,46 +105,114 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Opens a book from the library at the bookmark added last. */
+    fun openBook(item: ShelfItem) = open(item.book.uri, name = item.book.name, startAt = item.latest.position)
+
     fun closeDocument() {
         loadJob?.cancel()
         (screen as? Screen.Reader)?.doc?.close()
         screen = Screen.Home
+        pruneLibrary()
+        shelf = loadShelf()
     }
 
     fun savePosition(doc: PdfDoc, position: Position) = store.savePosition(doc.fileId, position)
 
     /**
-     * Reloads what another window of the app may have changed meanwhile (recent files, night
+     * Reloads what another window of the app may have changed meanwhile (the library, night
      * mode, this document's bookmarks). Called whenever this window comes back to the front.
      */
     fun refresh() {
-        recents = store.recents()
         nightMode = store.nightMode
         (screen as? Screen.Reader)?.let { bookmarks = loadBookmarks(it.doc) }
+        shelf = loadShelf()
     }
 
-    fun addBookmark(doc: PdfDoc, position: Position) {
-        store.addBookmark(doc.fileId, position)
-        bookmarks = loadBookmarks(doc)
+    fun addBookmark(reader: Screen.Reader, position: Position) =
+        restoreBookmark(reader, Bookmark(position, System.currentTimeMillis()))
+
+    /** Adds [bookmark] as it was (its time included): adding, or undoing a removal. */
+    fun restoreBookmark(reader: Screen.Reader, bookmark: Bookmark) {
+        store.addBookmark(reader.doc.fileId, bookmark)
+        bookmarks = loadBookmarks(reader.doc)
+        if (store.book(reader.doc.fileId) == null) addToLibrary(reader)
     }
 
-    fun removeBookmark(doc: PdfDoc, page: Int) {
-        store.removeBookmark(doc.fileId, page)
-        bookmarks = loadBookmarks(doc)
+    /**
+     * Removes the bookmark on [page]. A book left without bookmarks leaves the library once it
+     * is closed, not now, so that the removal can still be undone.
+     */
+    fun removeBookmark(reader: Screen.Reader, page: Int) {
+        store.removeBookmark(reader.doc.fileId, page)
+        bookmarks = loadBookmarks(reader.doc)
+    }
+
+    /** Takes a book off the shelf, with its bookmarks. */
+    fun removeFromLibrary(book: Book) {
+        store.removeAllBookmarks(book.fileId)
+        dropBook(book)
+        shelf = loadShelf()
     }
 
     /** Leaves out pages the document doesn't have (two files can share an id, rarely). */
     private fun loadBookmarks(doc: PdfDoc) = store.bookmarks(doc.fileId).filter { it.page in 0 until doc.pageCount }
 
+    private fun loadShelf(): List<ShelfItem> =
+        store.library().mapNotNull { book ->
+            val latest = store.bookmarks(book.fileId)
+                .maxWithOrNull(compareBy<Bookmark>({ it.time }, { it.page })) ?: return@mapNotNull null
+            ShelfItem(book, latest)
+        }.sortedByDescending { it.latest.time }
+
+    /**
+     * Puts the open document on the shelf: saves its cover, and makes sure it can be opened
+     * again later, with a lasting permission for its URI or, where the app that shared it
+     * allows none, a copy of the file.
+     */
+    private fun addToLibrary(reader: Screen.Reader) {
+        val doc = reader.doc
+        val id = doc.fileId
+        if (!adding.add(id)) return
+        viewModelScope.launch {
+            try {
+                val cover = doc.render(0, COVER_WIDTH_PX)
+                val book = withContext(Dispatchers.IO) {
+                    cover?.let { files.saveCover(id, it) }
+                    when {
+                        reader.uri.scheme == ContentResolver.SCHEME_FILE ->
+                            Book(id, reader.uri, reader.name, doc.pageCount, copied = true)
+                        keepPermission(reader.uri) ->
+                            Book(id, reader.uri, reader.name, doc.pageCount, copied = false)
+                        else -> files.copyBook(id, doc.copy, reader.uri)?.let {
+                            Book(id, Uri.fromFile(it), reader.name, doc.pageCount, copied = true)
+                        }
+                    }
+                }
+                if (book != null) store.putBook(book)
+                shelf = loadShelf()
+            } finally {
+                adding.remove(id)
+            }
+        }
+    }
+
+    /** Library books left without bookmarks, except the one open now (its removal may be undone). */
+    private fun pruneLibrary() {
+        val open = (screen as? Screen.Reader)?.doc?.fileId
+        store.library()
+            .filter { it.fileId != open && store.bookmarks(it.fileId).isEmpty() }
+            .forEach(::dropBook)
+    }
+
+    private fun dropBook(book: Book) {
+        store.removeBook(book.fileId)
+        if (book.copied) files.deleteCopy(book.fileId) else release(book.uri)
+        files.deleteCover(book.fileId)
+    }
+
     fun toggleNightMode() {
         nightMode = !nightMode
         store.nightMode = nightMode
-    }
-
-    fun removeRecent(uri: Uri) {
-        store.removeRecent(uri)
-        recents = store.recents()
-        release(uri)
     }
 
     fun clearError() {
@@ -146,7 +223,15 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         (screen as? Screen.Reader)?.doc?.close()
     }
 
+    private fun keepPermission(uri: Uri): Boolean = try {
+        resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        true
+    } catch (e: SecurityException) {
+        false
+    }
+
     private fun release(uri: Uri) {
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT) return
         try {
             resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (e: SecurityException) {
@@ -163,5 +248,10 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
             // Fall through to the URI's last segment.
         }
         return uri.lastPathSegment?.substringAfterLast('/') ?: "PDF"
+    }
+
+    private companion object {
+        /** Covers are shown about 160 dp wide: enough pixels for a sharp one on most phones. */
+        const val COVER_WIDTH_PX = 480
     }
 }

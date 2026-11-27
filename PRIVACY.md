@@ -17,17 +17,20 @@ Quiet PDF Reader does not collect, store, share or transmit any personal data.
 To be useful between sessions, the app keeps a few things in its private storage on your
 device:
 
-- the list of recently opened files (their names and locations),
+- your library: the books you have bookmarked (their names and locations) and a small
+  picture of each one's first page, used as its cover,
 - the last page you read in each file,
 - the bookmarks you add in each file,
 - whether night mode is on.
 
 When another app shares a PDF as a stream instead of a file, a temporary copy is kept in the
-app's cache so it can be displayed.
+app's cache so it can be displayed. When you bookmark a PDF that another app let this one
+read only once (an email attachment, for example), the app keeps its own copy of it, so the
+book can be opened again from your library.
 
 None of this leaves your device, and it is excluded from cloud backup. It is deleted when
-you clear the app's data or uninstall the app. You can remove individual files from the
-recent list inside the app.
+you clear the app's data or uninstall the app. Removing a book from the library inside the
+app deletes its bookmarks, its cover and any copy the app kept of it.
 
 ## Contact
 

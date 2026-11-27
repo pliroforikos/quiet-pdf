@@ -36,7 +36,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Print
@@ -45,6 +47,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.OutlinedTextField
@@ -112,7 +121,7 @@ private const val NIGHT_TEXT = 214f
 /** Maps 0 to [NIGHT_TEXT] and 255 to [NIGHT_PAGE], every shade in between in proportion. */
 private const val NIGHT_SCALE = (NIGHT_PAGE - NIGHT_TEXT) / 255f
 /** The page's colour before its image arrives, the same as a rendered blank page. */
-private val NightPage = Color(0xFF222222)
+internal val NightPage = Color(0xFF222222)
 /** Behind and between the pages: a shade darker, so the pages' edges stay visible. */
 private val NightBackground = Color(0xFF1A1A1A)
 
@@ -151,7 +160,7 @@ fun NightTheme(enabled: Boolean, content: @Composable () -> Unit) {
 }
 
 /** Night mode: inverts the page, softened so white becomes very dark grey, not black. */
-private val NightFilter = ColorFilter.colorMatrix(
+internal val NightFilter = ColorFilter.colorMatrix(
     ColorMatrix(
         floatArrayOf(
             NIGHT_SCALE, 0f, 0f, 0f, NIGHT_TEXT,
@@ -170,9 +179,10 @@ fun ReaderScreen(
     onToggleNightMode: () -> Unit,
     onBack: () -> Unit,
     onPositionChanged: (Position) -> Unit,
-    bookmarks: List<Position>,
+    bookmarks: List<Bookmark>,
     onAddBookmark: (Position) -> Unit,
     onRemoveBookmark: (page: Int) -> Unit,
+    onRestoreBookmark: (Bookmark) -> Unit,
 ) {
     val doc = reader.doc
     val context = LocalContext.current
@@ -183,6 +193,8 @@ fun ReaderScreen(
     var showBookmarks by rememberSaveable { mutableStateOf(false) }
     val currentPage by remember(zoom) { derivedStateOf { zoom.currentPage(doc.pageCount) } }
     val bookmarkedPages = remember(bookmarks) { bookmarks.mapTo(HashSet()) { it.page } }
+    val snackbar = remember { SnackbarHostState() }
+    var showMenu by remember { mutableStateOf(false) }
 
     /** Scrolls to [position]: its page, and the spot inside the page when it has one. */
     suspend fun goTo(position: Position) {
@@ -330,14 +342,37 @@ fun ReaderScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showBookmarks = true }) {
+                    // One tap bookmarks the page being read, or takes the bookmark off it.
+                    val marked = currentPage in bookmarkedPages
+                    IconButton(onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        val page = currentPage
+                        val existing = bookmarks.firstOrNull { it.page == page }
+                        scope.launch {
+                            snackbar.currentSnackbarData?.dismiss()
+                            if (existing == null) {
+                                // The exact spot when the top of the screen is on that page, else its top.
+                                onAddBookmark(zoom.position()?.takeIf { it.page == page } ?: Position(page, 0f))
+                                snackbar.showSnackbar(context.getString(R.string.bookmark_added, page + 1))
+                            } else {
+                                onRemoveBookmark(page)
+                                val result = snackbar.showSnackbar(
+                                    context.getString(R.string.bookmark_removed, page + 1),
+                                    actionLabel = context.getString(R.string.undo),
+                                    duration = SnackbarDuration.Short,
+                                )
+                                if (result == SnackbarResult.ActionPerformed) onRestoreBookmark(existing)
+                            }
+                        }
+                    }) {
                         Icon(
-                            if (currentPage in bookmarkedPages) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                            stringResource(R.string.bookmarks),
+                            if (marked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkAdd,
+                            stringResource(if (marked) R.string.bookmark_remove else R.string.bookmark_add),
+                            tint = if (marked) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                         )
                     }
-                    IconButton(onClick = { printPdf(context, reader.uri, doc.copy, reader.name) }) {
-                        Icon(Icons.Outlined.Print, stringResource(R.string.print))
+                    IconButton(onClick = { showBookmarks = true }) {
+                        Icon(Icons.Outlined.CollectionsBookmark, stringResource(R.string.bookmarks))
                     }
                     if (PdfDoc.canSearch) {
                         IconButton(onClick = search::open) {
@@ -350,9 +385,32 @@ fun ReaderScreen(
                             stringResource(R.string.night_mode),
                         )
                     }
+                    Box {
+                        IconButton(onClick = { showMenu = true }) {
+                            Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options))
+                        }
+                        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.print)) },
+                                leadingIcon = { Icon(Icons.Outlined.Print, null) },
+                                onClick = {
+                                    showMenu = false
+                                    printPdf(context, reader.uri, doc.copy, reader.name)
+                                },
+                            )
+                        }
+                    }
                 },
             )
         }
+
+        SnackbarHost(
+            snackbar,
+            Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 64.dp), // above the page number
+        )
 
         AnimatedVisibility(
             visible = barsVisible || pageJustChanged,
@@ -379,19 +437,16 @@ fun ReaderScreen(
     }
 
     if (showBookmarks) {
-        BookmarksDialog(
+        BookmarksSheet(
+            doc = doc,
             bookmarks = bookmarks,
             currentPage = currentPage,
-            onAdd = {
-                // The exact spot when the top of the screen is on that page, else its top.
-                val here = zoom.position()?.takeIf { it.page == currentPage } ?: Position(currentPage, 0f)
-                onAddBookmark(here)
-            },
-            onRemove = onRemoveBookmark,
-            onGo = { position ->
+            nightMode = nightMode,
+            onGo = { bookmark ->
                 showBookmarks = false
-                scope.launch { goTo(position) }
+                scope.launch { goTo(bookmark.position) }
             },
+            onRemove = { onRemoveBookmark(it.page) },
             onDismiss = { showBookmarks = false },
         )
     }

@@ -69,20 +69,21 @@ private fun App(vm: ReaderViewModel, onExit: () -> Unit) {
                     onBack = { if (screen.external) onExit() else vm.closeDocument() },
                     onPositionChanged = { vm.savePosition(screen.doc, it) },
                     bookmarks = vm.bookmarks,
-                    onAddBookmark = { vm.addBookmark(screen.doc, it) },
-                    onRemoveBookmark = { vm.removeBookmark(screen.doc, it) },
+                    onAddBookmark = { vm.addBookmark(screen, it) },
+                    onRemoveBookmark = { vm.removeBookmark(screen, it) },
+                    onRestoreBookmark = { vm.restoreBookmark(screen, it) },
                 )
             }
         }
 
-        else -> HomeScreen(
-            recents = vm.recents,
+        else -> LibraryScreen(
+            shelf = vm.shelf,
             loading = screen is Screen.Loading,
             error = vm.error,
             onErrorShown = vm::clearError,
             onOpenPicker = { picker.launch(arrayOf("application/pdf")) },
-            onOpenRecent = { vm.open(it) },
-            onRemoveRecent = vm::removeRecent,
+            onOpenBook = vm::openBook,
+            onRemoveBook = vm::removeFromLibrary,
         )
     }
 }
