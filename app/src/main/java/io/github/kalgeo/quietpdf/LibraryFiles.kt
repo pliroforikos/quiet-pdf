@@ -43,9 +43,9 @@ class LibraryFiles(context: Context) {
      * as a stream) when there is one, else from [uri] while the app can still read it.
      * Returns the copy, or null if the file could not be read or written.
      */
-    fun copyBook(fileId: String, copy: File?, uri: Uri): File? {
+    fun copyBook(fileId: String, kind: DocKind, copy: File?, uri: Uri): File? {
         books.mkdirs()
-        val file = File(books, "$fileId.pdf")
+        val file = File(books, "$fileId.${kind.extension}")
         val temp = File(books, "$fileId.tmp")
         return try {
             val input = copy?.inputStream() ?: app.contentResolver.openInputStream(uri) ?: return null
@@ -59,10 +59,15 @@ class LibraryFiles(context: Context) {
     }
 
     fun deleteCopy(fileId: String) {
-        File(books, "$fileId.pdf").delete()
+        DocKind.entries.forEach { File(books, "$fileId.${it.extension}").delete() }
     }
 
     fun deleteCover(fileId: String) {
         coverFile(fileId).delete()
     }
+}
+
+private val DocKind.extension get() = when (this) {
+    DocKind.Pdf -> "pdf"
+    DocKind.Epub -> "epub"
 }

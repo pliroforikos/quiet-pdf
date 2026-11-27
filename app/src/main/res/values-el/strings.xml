@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="open_pdf">Άνοιγμα PDF</string>
+    <string name="open_pdf">Άνοιγμα βιβλίου</string>
     <string name="back">Πίσω</string>
     <string name="night_mode">Νυχτερινή λειτουργία</string>
     <string name="go_to_page">Μετάβαση σε σελίδα</string>
     <string name="page_number_hint">Σελίδα (1–%1$d)</string>
     <string name="go">Μετάβαση</string>
     <string name="cancel">Άκυρο</string>
-    <string name="error_open">Δεν ήταν δυνατό το άνοιγμα. Ίσως δεν είναι έγκυρο αρχείο PDF.</string>
+    <string name="error_open">Δεν ήταν δυνατό το άνοιγμα. Ίσως δεν είναι έγκυρο αρχείο PDF ή EPUB.</string>
     <string name="error_protected">Το PDF προστατεύεται με κωδικό και δεν μπορεί να ανοίξει.</string>
     <string name="error_access">Το αρχείο δεν είναι πια διαθέσιμο. Ίσως μετακινήθηκε ή διαγράφηκε.</string>
     <string name="search">Αναζήτηση</string>
@@ -17,18 +17,17 @@
     <string name="next">Επόμενο</string>
     <string name="about">Σχετικά</string>
     <string name="about_version">Έκδοση %1$s</string>
-    <string name="about_text">Ένας μικρός αναγνώστης PDF χωρίς διαφημίσεις, χωρίς παρακολούθηση και χωρίς πρόσβαση στο internet. Ελεύθερο λογισμικό με άδεια GPL-3.0.</string>
+    <string name="about_text">Ένας μικρός αναγνώστης PDF και EPUB χωρίς διαφημίσεις, χωρίς παρακολούθηση και χωρίς πρόσβαση στο internet. Ελεύθερο λογισμικό με άδεια GPL-3.0.</string>
     <string name="privacy_policy">Πολιτική απορρήτου</string>
     <string name="source_code">Πηγαίος κώδικας</string>
     <string name="close">Κλείσιμο</string>
     <string name="print">Εκτύπωση</string>
     <string name="bookmarks">Σελιδοδείκτες</string>
-    <string name="bookmark_remove_page">Αφαίρεση σελιδοδείκτη από τη σελίδα %1$d</string>
     <string name="bookmark_page">Σελίδα %1$d</string>
     <string name="bookmark_remove">Αφαίρεση σελιδοδείκτη</string>
     <string name="library">Βιβλιοθήκη</string>
     <string name="library_empty_title">Η βιβλιοθήκη σου είναι άδεια</string>
-    <string name="library_empty_text">Άνοιξε ένα PDF και βάλε σελιδοδείκτη στη σελίδα που διαβάζεις. Το βιβλίο θα σε περιμένει εδώ, σε εκείνη τη σελίδα.</string>
+    <string name="library_empty_text">Άνοιξε ένα PDF ή EPUB και βάλε σελιδοδείκτη στη σελίδα που διαβάζεις. Το βιβλίο θα σε περιμένει εδώ, σε εκείνη τη σελίδα.</string>
     <string name="library_empty_hint">Το κουμπί σελιδοδείκτη είναι επάνω, στον αναγνώστη.</string>
     <string name="open_at_bookmark">Άνοιγμα στον σελιδοδείκτη</string>
     <string name="page_of">Σελίδα %1$d από %2$d</string>
@@ -46,4 +45,19 @@
     <string name="go_to_bookmark">Μετάβαση στον σελιδοδείκτη</string>
     <string name="bookmark_here">Είσαι εδώ</string>
     <string name="more_options">Περισσότερες επιλογές</string>
+    <string name="light_mode">Φωτεινή λειτουργία</string>
+    <string name="contents">Περιεχόμενα</string>
+    <string name="text_size">Μέγεθος κειμένου</string>
+    <string name="text_smaller">Μικρότερα γράμματα</string>
+    <string name="text_larger">Μεγαλύτερα γράμματα</string>
+    <string name="chapter_n">Κεφάλαιο %1$d</string>
+    <string name="chapter_of">Κεφάλαιο %1$d από %2$d</string>
+    <string name="chapter_progress">Κεφάλαιο %1$d από %2$d · %3$d%%</string>
+    <string name="chapter_at_percent">%1$s · %2$d%%</string>
+    <string name="previous_chapter">Προηγούμενο κεφάλαιο</string>
+    <string name="next_chapter">Επόμενο κεφάλαιο</string>
+    <string name="bookmark_added_chapter">Σελιδοδείκτης στο κεφάλαιο %1$d</string>
+    <string name="bookmark_removed_chapter">Ο σελιδοδείκτης του κεφαλαίου %1$d αφαιρέθηκε</string>
+    <string name="bookmark_remove_named">Αφαίρεση σελιδοδείκτη: %1$s</string>
+    <string name="error_drm">Το βιβλίο έχει προστασία αντιγραφής (DRM) και δεν μπορεί να ανοίξει.</string>
 </resources>

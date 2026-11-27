@@ -67,7 +67,7 @@ private fun App(vm: ReaderViewModel, onExit: () -> Unit) {
                     nightMode = vm.nightMode,
                     onToggleNightMode = vm::toggleNightMode,
                     onBack = { if (screen.external) onExit() else vm.closeDocument() },
-                    onPositionChanged = { vm.savePosition(screen.doc, it) },
+                    onPositionChanged = { vm.savePosition(screen, it) },
                     bookmarks = vm.bookmarks,
                     onAddBookmark = { vm.addBookmark(screen, it) },
                     onRemoveBookmark = { vm.removeBookmark(screen, it) },
@@ -76,15 +76,37 @@ private fun App(vm: ReaderViewModel, onExit: () -> Unit) {
             }
         }
 
-        else -> LibraryScreen(
-            shelf = vm.shelf,
-            loading = screen is Screen.Loading,
-            error = vm.error,
-            onErrorShown = vm::clearError,
-            onOpenPicker = { picker.launch(arrayOf("application/pdf")) },
-            onOpenBook = vm::openBook,
-            onRemoveBook = vm::removeFromLibrary,
-        )
+        is Screen.EpubReader -> key(screen) {
+            NightTheme(enabled = vm.nightMode) {
+                EpubReaderScreen(
+                    reader = screen,
+                    nightMode = vm.nightMode,
+                    onToggleNightMode = vm::toggleNightMode,
+                    textZoom = vm.textZoom,
+                    onTextZoom = vm::changeTextZoom,
+                    onBack = { if (screen.external) onExit() else vm.closeDocument() },
+                    onPositionChanged = { vm.savePosition(screen, it) },
+                    bookmarks = vm.bookmarks,
+                    onAddBookmark = { vm.addBookmark(screen, it) },
+                    onRemoveBookmark = { vm.removeBookmark(screen, it) },
+                    onRestoreBookmark = { vm.restoreBookmark(screen, it) },
+                )
+            }
+        }
+
+        else -> NightTheme(enabled = vm.nightMode) {
+            LibraryScreen(
+                shelf = vm.shelf,
+                loading = screen is Screen.Loading,
+                error = vm.error,
+                nightMode = vm.nightMode,
+                onToggleNightMode = vm::toggleNightMode,
+                onErrorShown = vm::clearError,
+                onOpenPicker = { picker.launch(arrayOf("application/pdf", "application/epub+zip")) },
+                onOpenBook = vm::openBook,
+                onRemoveBook = vm::removeFromLibrary,
+            )
+        }
     }
 }
 

@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,16 +48,17 @@ import androidx.compose.ui.unit.dp
 private val ThumbWidth = 52.dp
 
 /**
- * The document's bookmarks, in a sheet from the bottom: each with a picture of its page, when
- * it was added, and whether the reader is on that page now. Tapping one goes there.
+ * The document's bookmarks, in a sheet from the bottom: each with [leading] (a picture of its
+ * page, in a PDF), its [title], when it was added, and whether the reader is on that page (or
+ * chapter) now. Tapping one goes there.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookmarksSheet(
-    doc: PdfDoc,
     bookmarks: List<Bookmark>,
     currentPage: Int,
-    nightMode: Boolean,
+    title: @Composable (Bookmark) -> String,
+    leading: @Composable (Bookmark) -> Unit,
     onGo: (Bookmark) -> Unit,
     onRemove: (Bookmark) -> Unit,
     onDismiss: () -> Unit,
@@ -99,10 +101,10 @@ fun BookmarksSheet(
             LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
                 items(bookmarks, key = { it.page }) { bookmark ->
                     BookmarkRow(
-                        doc = doc,
                         bookmark = bookmark,
+                        title = title(bookmark),
+                        leading = { leading(bookmark) },
                         here = bookmark.page == currentPage,
-                        nightMode = nightMode,
                         onGo = { onGo(bookmark) },
                         onRemove = { onRemove(bookmark) },
                     )
@@ -114,15 +116,13 @@ fun BookmarksSheet(
 
 @Composable
 private fun BookmarkRow(
-    doc: PdfDoc,
     bookmark: Bookmark,
+    title: String,
+    leading: @Composable () -> Unit,
     here: Boolean,
-    nightMode: Boolean,
     onGo: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    val page = bookmark.page + 1
-    val pageText = stringResource(R.string.bookmark_page, page)
     Row(
         Modifier
             .fillMaxWidth()
@@ -130,10 +130,10 @@ private fun BookmarkRow(
             .padding(start = 24.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PageThumbnail(doc, bookmark.page, nightMode)
+        leading()
 
         Column(Modifier.weight(1f).padding(start = 16.dp)) {
-            Text(pageText, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
             if (bookmark.time > 0) {
                 Text(
                     DateUtils.getRelativeTimeSpanString(
@@ -156,14 +156,14 @@ private fun BookmarkRow(
         }
 
         IconButton(onClick = onRemove) {
-            Icon(Icons.Outlined.Delete, stringResource(R.string.bookmark_remove_page, page))
+            Icon(Icons.Outlined.Delete, stringResource(R.string.bookmark_remove_named, title))
         }
     }
 }
 
 /** A small picture of page [index], as the reader shows it (inverted in night mode). */
 @Composable
-private fun PageThumbnail(doc: PdfDoc, index: Int, nightMode: Boolean) {
+fun PageThumbnail(doc: PdfDoc, index: Int, nightMode: Boolean) {
     val widthPx = with(LocalDensity.current) { ThumbWidth.roundToPx() }
     val image by produceState<ImageBitmap?>(null, doc, index, widthPx) {
         value = doc.render(index, widthPx)?.asImageBitmap()
@@ -185,5 +185,19 @@ private fun PageThumbnail(doc: PdfDoc, index: Int, nightMode: Boolean) {
                 modifier = Modifier.matchParentSize(),
             )
         }
+    }
+}
+
+/** In place of a page picture, where there is none (an EPUB chapter): a bookmark on a tinted card. */
+@Composable
+fun BookmarkBadge() {
+    Box(
+        Modifier
+            .size(ThumbWidth, ThumbWidth)
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Filled.Bookmark, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
     }
 }

@@ -22,15 +22,42 @@ import kotlinx.coroutines.withContext
 sealed interface Screen {
     data object Home : Screen
     data object Loading : Screen
-    class Reader(
-        val doc: PdfDoc,
+
+    /** A document being read, PDF or EPUB. */
+    sealed class Open(
         val uri: Uri,
         val name: String,
         /** Where to open: where reading stopped last time, or the bookmark it was opened at. */
         val start: Position,
         /** Opened from another app: Back returns there instead of to our home screen. */
         val external: Boolean,
-    ) : Screen
+    ) : Screen {
+        abstract val fileId: String
+        abstract val kind: DocKind
+        /** Pages in a PDF, chapters in an EPUB: what a [Position]'s page counts. */
+        abstract val units: Int
+        /** A local copy of the file, when the app has one; the library copies from it. */
+        abstract val localCopy: java.io.File?
+        abstract fun close()
+    }
+
+    class Reader(val doc: PdfDoc, uri: Uri, name: String, start: Position, external: Boolean) :
+        Open(uri, name, start, external) {
+        override val fileId get() = doc.fileId
+        override val kind get() = DocKind.Pdf
+        override val units get() = doc.pageCount
+        override val localCopy get() = doc.copy
+        override fun close() = doc.close()
+    }
+
+    class EpubReader(val doc: EpubDoc, uri: Uri, name: String, start: Position, external: Boolean) :
+        Open(uri, name, start, external) {
+        override val fileId get() = doc.fileId
+        override val kind get() = DocKind.Epub
+        override val units get() = doc.spine.size
+        override val localCopy get() = doc.file
+        override fun close() = doc.close()
+    }
 }
 
 /** A book on the library shelf, with the bookmark it opens at: the one added last. */
@@ -73,36 +100,79 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
      * books' names; its own copies have none). [startAt] overrides where reading stopped.
      */
     fun open(uri: Uri, external: Boolean = false, name: String? = null, startAt: Position? = null) {
-        if ((screen as? Screen.Reader)?.uri == uri) return
+        if ((screen as? Screen.Open)?.uri == uri) return
         closeDocument()
         screen = Screen.Loading
         loadJob = viewModelScope.launch {
             try {
+                val app = getApplication<Application>()
                 val title = name ?: withContext(Dispatchers.IO) { displayName(uri) }
+                val kind = withContext(Dispatchers.IO) { sniffKind(uri) }
                 // A load can be cancelled (another file opened meanwhile). Let the open finish
                 // regardless, so its document is never dropped unclosed, then close it here.
-                val doc = withContext(NonCancellable) { PdfDoc.open(getApplication(), uri) }
+                val opened: Screen.Open = withContext(NonCancellable) {
+                    when (kind) {
+                        DocKind.Pdf -> {
+                            val doc = PdfDoc.open(app, uri)
+                            val start = startFor(doc.fileId, doc.pageCount, uri, startAt)
+                            doc.loadSizesFrom(start.page)
+                            Screen.Reader(doc, uri, title, start, external)
+                        }
+                        DocKind.Epub -> {
+                            val doc = EpubDoc.open(app, uri)
+                            // An EPUB's own title reads better than its file name.
+                            val bookTitle = name ?: doc.title ?: title
+                            Screen.EpubReader(doc, uri, bookTitle, startFor(doc.fileId, doc.spine.size, uri, startAt), external)
+                        }
+                    }
+                }
                 if (!isActive) {
-                    doc.close()
+                    opened.close()
                     return@launch
                 }
-                val saved = startAt ?: store.position(doc.fileId) ?: Position(store.takeLegacyPage(uri) ?: 0, 0f)
-                val start = saved.copy(page = saved.page.coerceIn(0, doc.pageCount - 1))
-                doc.loadSizesFrom(start.page)
-                bookmarks = loadBookmarks(doc)
-                val reader = Screen.Reader(doc, uri, title, start, external)
-                screen = reader
+                bookmarks = loadBookmarks(opened)
+                screen = opened
                 // Bookmarks from before the library existed: put their book on the shelf now.
-                if (bookmarks.isNotEmpty() && store.book(doc.fileId) == null) addToLibrary(reader)
-            } catch (e: PdfOpenException) {
+                if (bookmarks.isNotEmpty() && store.book(opened.fileId) == null) addToLibrary(opened)
+            } catch (e: OpenException) {
                 screen = Screen.Home
                 error = when (e.reason) {
-                    PdfOpenException.Reason.NoAccess -> R.string.error_access
-                    PdfOpenException.Reason.Protected -> R.string.error_protected
-                    PdfOpenException.Reason.Invalid -> R.string.error_open
+                    OpenException.Reason.NoAccess -> R.string.error_access
+                    OpenException.Reason.Protected -> R.string.error_protected
+                    OpenException.Reason.Drm -> R.string.error_drm
+                    OpenException.Reason.Invalid -> R.string.error_open
                 }
             }
         }
+    }
+
+    /** Where to start reading a document of [units] pages or chapters: [startAt], or where it stopped. */
+    private fun startFor(fileId: String, units: Int, uri: Uri, startAt: Position?): Position {
+        val saved = startAt ?: store.position(fileId) ?: Position(store.takeLegacyPage(uri) ?: 0, 0f)
+        return saved.copy(page = saved.page.coerceIn(0, units - 1))
+    }
+
+    /**
+     * Whether [uri] holds a PDF or an EPUB, from its first bytes (a PDF starts "%PDF", an EPUB is
+     * a zip, "PK"), else from the type its provider gives. Unreadable: PDF, whose open reports it.
+     */
+    private fun sniffKind(uri: Uri): DocKind {
+        try {
+            resolver.openInputStream(uri)?.use { input ->
+                val head = ByteArray(4)
+                val n = input.read(head)
+                if (n >= 2 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()) return DocKind.Epub
+                if (n >= 4 && String(head, Charsets.ISO_8859_1) == "%PDF") return DocKind.Pdf
+            }
+        } catch (e: Exception) {
+            // Fall back on the type.
+        }
+        val type = try {
+            resolver.getType(uri)
+        } catch (e: Exception) {
+            null
+        }
+        return if (type == "application/epub+zip") DocKind.Epub else DocKind.Pdf
     }
 
     /** Opens a book from the library at the bookmark added last. */
@@ -110,13 +180,22 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
 
     fun closeDocument() {
         loadJob?.cancel()
-        (screen as? Screen.Reader)?.doc?.close()
+        (screen as? Screen.Open)?.close()
         screen = Screen.Home
         pruneLibrary()
         shelf = loadShelf()
     }
 
-    fun savePosition(doc: PdfDoc, position: Position) = store.savePosition(doc.fileId, position)
+    fun savePosition(open: Screen.Open, position: Position) = store.savePosition(open.fileId, position)
+
+    /** EPUB text size, in percent of the book's own. */
+    var textZoom by mutableStateOf(store.textZoom)
+        private set
+
+    fun changeTextZoom(percent: Int) {
+        textZoom = percent.coerceIn(MIN_TEXT_ZOOM, MAX_TEXT_ZOOM)
+        store.textZoom = textZoom
+    }
 
     /**
      * Reloads what another window of the app may have changed meanwhile (the library, night
@@ -124,27 +203,27 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun refresh() {
         nightMode = store.nightMode
-        (screen as? Screen.Reader)?.let { bookmarks = loadBookmarks(it.doc) }
+        (screen as? Screen.Open)?.let { bookmarks = loadBookmarks(it) }
         shelf = loadShelf()
     }
 
-    fun addBookmark(reader: Screen.Reader, position: Position) =
+    fun addBookmark(reader: Screen.Open, position: Position) =
         restoreBookmark(reader, Bookmark(position, System.currentTimeMillis()))
 
     /** Adds [bookmark] as it was (its time included): adding, or undoing a removal. */
-    fun restoreBookmark(reader: Screen.Reader, bookmark: Bookmark) {
-        store.addBookmark(reader.doc.fileId, bookmark)
-        bookmarks = loadBookmarks(reader.doc)
-        if (store.book(reader.doc.fileId) == null) addToLibrary(reader)
+    fun restoreBookmark(reader: Screen.Open, bookmark: Bookmark) {
+        store.addBookmark(reader.fileId, bookmark)
+        bookmarks = loadBookmarks(reader)
+        if (store.book(reader.fileId) == null) addToLibrary(reader)
     }
 
     /**
      * Removes the bookmark on [page]. A book left without bookmarks leaves the library once it
      * is closed, not now, so that the removal can still be undone.
      */
-    fun removeBookmark(reader: Screen.Reader, page: Int) {
-        store.removeBookmark(reader.doc.fileId, page)
-        bookmarks = loadBookmarks(reader.doc)
+    fun removeBookmark(reader: Screen.Open, page: Int) {
+        store.removeBookmark(reader.fileId, page)
+        bookmarks = loadBookmarks(reader)
     }
 
     /** Takes a book off the shelf, with its bookmarks. */
@@ -155,7 +234,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Leaves out pages the document doesn't have (two files can share an id, rarely). */
-    private fun loadBookmarks(doc: PdfDoc) = store.bookmarks(doc.fileId).filter { it.page in 0 until doc.pageCount }
+    private fun loadBookmarks(open: Screen.Open) = store.bookmarks(open.fileId).filter { it.page in 0 until open.units }
 
     private fun loadShelf(): List<ShelfItem> =
         store.library().mapNotNull { book ->
@@ -169,22 +248,26 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
      * again later, with a lasting permission for its URI or, where the app that shared it
      * allows none, a copy of the file.
      */
-    private fun addToLibrary(reader: Screen.Reader) {
-        val doc = reader.doc
-        val id = doc.fileId
+    private fun addToLibrary(reader: Screen.Open) {
+        val id = reader.fileId
+        val kind = reader.kind
+        val units = reader.units
         if (!adding.add(id)) return
         viewModelScope.launch {
             try {
-                val cover = doc.render(0, COVER_WIDTH_PX)
+                val cover = when (reader) {
+                    is Screen.Reader -> reader.doc.render(0, COVER_WIDTH_PX)
+                    is Screen.EpubReader -> withContext(Dispatchers.IO) { reader.doc.cover(COVER_WIDTH_PX) }
+                }
                 val book = withContext(Dispatchers.IO) {
                     cover?.let { files.saveCover(id, it) }
                     when {
                         reader.uri.scheme == ContentResolver.SCHEME_FILE ->
-                            Book(id, reader.uri, reader.name, doc.pageCount, copied = true)
+                            Book(id, reader.uri, reader.name, units, copied = true, kind = kind)
                         keepPermission(reader.uri) ->
-                            Book(id, reader.uri, reader.name, doc.pageCount, copied = false)
-                        else -> files.copyBook(id, doc.copy, reader.uri)?.let {
-                            Book(id, Uri.fromFile(it), reader.name, doc.pageCount, copied = true)
+                            Book(id, reader.uri, reader.name, units, copied = false, kind = kind)
+                        else -> files.copyBook(id, kind, reader.localCopy, reader.uri)?.let {
+                            Book(id, Uri.fromFile(it), reader.name, units, copied = true, kind = kind)
                         }
                     }
                 }
@@ -198,7 +281,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Library books left without bookmarks, except the one open now (its removal may be undone). */
     private fun pruneLibrary() {
-        val open = (screen as? Screen.Reader)?.doc?.fileId
+        val open = (screen as? Screen.Open)?.fileId
         store.library()
             .filter { it.fileId != open && store.bookmarks(it.fileId).isEmpty() }
             .forEach(::dropBook)
@@ -220,7 +303,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        (screen as? Screen.Reader)?.doc?.close()
+        (screen as? Screen.Open)?.close()
     }
 
     private fun keepPermission(uri: Uri): Boolean = try {
@@ -253,5 +336,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         /** Covers are shown about 160 dp wide: enough pixels for a sharp one on most phones. */
         const val COVER_WIDTH_PX = 480
+        const val MIN_TEXT_ZOOM = 70
+        const val MAX_TEXT_ZOOM = 220
     }
 }

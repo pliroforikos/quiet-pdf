@@ -24,7 +24,9 @@ device:
 - whether night mode is on.
 
 When another app shares a PDF as a stream instead of a file, a temporary copy is kept in the
-app's cache so it can be displayed. When you bookmark a PDF that another app let this one
+app's cache so it can be displayed. An EPUB is copied into the app's cache while it is open
+(an EPUB is a zip archive, which is read from a file), and the copy is deleted when you close
+it. When you bookmark a PDF that another app let this one
 read only once (an email attachment, for example), the app keeps its own copy of it, so the
 book can be opened again from your library.
 

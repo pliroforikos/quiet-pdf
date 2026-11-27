@@ -27,7 +27,9 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PictureAsPdf
@@ -86,6 +88,8 @@ fun LibraryScreen(
     shelf: List<ShelfItem>,
     loading: Boolean,
     error: Int?,
+    nightMode: Boolean,
+    onToggleNightMode: () -> Unit,
     onErrorShown: () -> Unit,
     onOpenPicker: () -> Unit,
     onOpenBook: (ShelfItem) -> Unit,
@@ -108,6 +112,12 @@ fun LibraryScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.library)) },
                 actions = {
+                    IconButton(onClick = onToggleNightMode) {
+                        Icon(
+                            if (nightMode) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                            stringResource(if (nightMode) R.string.light_mode else R.string.night_mode),
+                        )
+                    }
                     IconButton(onClick = { showAbout = true }) {
                         Icon(Icons.Outlined.Info, stringResource(R.string.about))
                     }
@@ -269,7 +279,11 @@ private fun BookCard(item: ShelfItem, onOpen: () -> Unit, onRemove: () -> Unit) 
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    stringResource(R.string.page_of, page, book.pageCount),
+                    stringResource(
+                        if (book.kind == DocKind.Epub) R.string.chapter_of else R.string.page_of,
+                        page,
+                        book.pageCount,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),

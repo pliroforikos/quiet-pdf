@@ -31,8 +31,10 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-class PdfOpenException(val reason: Reason) : Exception(reason.name) {
-    enum class Reason { NoAccess, Protected, Invalid }
+/** Why a document (PDF or EPUB) could not be opened. */
+class OpenException(val reason: Reason) : Exception(reason.name) {
+    /** [Drm]: an EPUB whose content is encrypted by a copy-protection scheme. */
+    enum class Reason { NoAccess, Protected, Drm, Invalid }
 }
 
 /**
@@ -207,7 +209,7 @@ class PdfDoc private constructor(
                 context.contentResolver.openFileDescriptor(uri, "r")
             } catch (e: Exception) {
                 null
-            } ?: throw PdfOpenException(PdfOpenException.Reason.NoAccess)
+            } ?: throw OpenException(OpenException.Reason.NoAccess)
 
             // PdfRenderer needs a seekable file. Some apps share PDFs as a stream (a pipe);
             // statSize is -1 then, so copy it to a cache file first.
@@ -220,7 +222,7 @@ class PdfDoc private constructor(
                         file.outputStream().use { input.copyTo(it) }
                     }
                 } catch (e: Exception) {
-                    throw PdfOpenException(PdfOpenException.Reason.NoAccess)
+                    throw OpenException(OpenException.Reason.NoAccess)
                 }
                 pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
                 copy = file
@@ -233,19 +235,19 @@ class PdfDoc private constructor(
                 PdfRenderer(pfd)
             } catch (e: SecurityException) {
                 pfd.close()
-                throw PdfOpenException(PdfOpenException.Reason.Protected)
+                throw OpenException(OpenException.Reason.Protected)
             } catch (e: Exception) {
                 pfd.close()
-                throw PdfOpenException(PdfOpenException.Reason.Invalid)
+                throw OpenException(OpenException.Reason.Invalid)
             }
 
             try {
-                if (renderer.pageCount == 0) throw PdfOpenException(PdfOpenException.Reason.Invalid)
+                if (renderer.pageCount == 0) throw OpenException(OpenException.Reason.Invalid)
                 val first = renderer.openPage(0).use { IntSize(it.width.coerceAtLeast(1), it.height.coerceAtLeast(1)) }
                 PdfDoc(renderer, renderer.pageCount, first, fileId, copy)
             } catch (e: Exception) {
                 renderer.close()
-                throw e as? PdfOpenException ?: PdfOpenException(PdfOpenException.Reason.Invalid)
+                throw e as? OpenException ?: OpenException(OpenException.Reason.Invalid)
             }
         }
 
@@ -254,7 +256,7 @@ class PdfDoc private constructor(
          * id whichever app or URI it is opened through, which a content URI does not guarantee.
          * Reads at explicit offsets, leaving the descriptor's own position untouched.
          */
-        private fun fingerprint(pfd: ParcelFileDescriptor): String? = try {
+        internal fun fingerprint(pfd: ParcelFileDescriptor): String? = try {
             val size = pfd.statSize
             val digest = MessageDigest.getInstance("SHA-256")
             digest.update(size.toString().toByteArray())

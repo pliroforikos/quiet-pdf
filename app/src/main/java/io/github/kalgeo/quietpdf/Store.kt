@@ -19,6 +19,9 @@ data class Bookmark(val position: Position, val time: Long) {
     val page get() = position.page
 }
 
+/** What kind of document a file is. */
+enum class DocKind { Pdf, Epub }
+
 /**
  * A book on the library shelf: a file that has bookmarks, and how to open it again.
  * [uri] is either a URI the app holds a lasting permission for, or (when [copied]) the app's
@@ -28,8 +31,10 @@ data class Book(
     val fileId: String,
     val uri: Uri,
     val name: String,
+    /** Pages in a PDF, chapters in an EPUB. */
     val pageCount: Int,
     val copied: Boolean,
+    val kind: DocKind = DocKind.Pdf,
 )
 
 /**
@@ -50,6 +55,11 @@ class Store private constructor(context: Context) {
     var nightMode: Boolean
         get() = prefs.getBoolean("night", false)
         set(value) = prefs.edit { putBoolean("night", value) }
+
+    /** EPUB text size, in percent of the book's own. */
+    var textZoom: Int
+        get() = prefs.getInt("textZoom", 100)
+        set(value) = prefs.edit { putInt("textZoom", value) }
 
     fun position(fileId: String): Position? = positions[fileId]
 
@@ -144,6 +154,7 @@ class Store private constructor(context: Context) {
                     .put("name", b.name)
                     .put("pages", b.pageCount)
                     .put("copied", b.copied)
+                    .put("kind", b.kind.name)
             )
         }
         prefs.edit { putString("library", array.toString()) }
@@ -161,6 +172,7 @@ class Store private constructor(context: Context) {
                     name = o.getString("name"),
                     pageCount = o.getInt("pages"),
                     copied = o.optBoolean("copied"),
+                    kind = DocKind.entries.firstOrNull { it.name == o.optString("kind") } ?: DocKind.Pdf,
                 )
                 map[book.fileId] = book
             }

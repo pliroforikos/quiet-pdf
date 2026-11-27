@@ -138,7 +138,8 @@ fun NightTheme(enabled: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val night = remember(context) {
         val dark = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dynamicDarkColorScheme(context) else darkColorScheme()
-        dark.copy(surface = NightPage)
+        // The library's background too, so the home screen and the reader share one grey.
+        dark.copy(surface = NightPage, background = NightPage)
     }
 
     val window = LocalActivity.current?.window
@@ -438,10 +439,10 @@ fun ReaderScreen(
 
     if (showBookmarks) {
         BookmarksSheet(
-            doc = doc,
             bookmarks = bookmarks,
             currentPage = currentPage,
-            nightMode = nightMode,
+            title = { stringResource(R.string.bookmark_page, it.page + 1) },
+            leading = { PageThumbnail(doc, it.page, nightMode) },
             onGo = { bookmark ->
                 showBookmarks = false
                 scope.launch { goTo(bookmark.position) }
@@ -466,7 +467,7 @@ fun ReaderScreen(
 
 /** Hides the status and navigation bars while [enabled]; a swipe from the edge peeks at them. */
 @Composable
-private fun ImmersiveMode(enabled: Boolean) {
+internal fun ImmersiveMode(enabled: Boolean) {
     val window = LocalActivity.current?.window ?: return
     val view = LocalView.current
     val controller = remember(window, view) {

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Quiet PDF</string>
-    <string name="open_pdf">Open PDF</string>
+    <string name="open_pdf">Open a book</string>
     <string name="back">Back</string>
     <string name="night_mode">Night mode</string>
     <string name="go_to_page">Go to page</string>
@@ -9,7 +9,7 @@
     <string name="page_indicator">%1$d / %2$d</string>
     <string name="go">Go</string>
     <string name="cancel">Cancel</string>
-    <string name="error_open">Couldn\'t open this file. It may not be a valid PDF.</string>
+    <string name="error_open">Couldn’t open this file. It may not be a valid PDF or EPUB.</string>
     <string name="error_protected">This PDF is password-protected and can\'t be opened.</string>
     <string name="error_access">The file is no longer available. It may have been moved or deleted.</string>
     <string name="search">Search</string>
@@ -19,18 +19,17 @@
     <string name="next">Next</string>
     <string name="about">About</string>
     <string name="about_version">Version %1$s</string>
-    <string name="about_text">A small PDF reader with no ads, no tracking and no internet access. Free software under the GPL-3.0 license.</string>
+    <string name="about_text">A small PDF and EPUB reader with no ads, no tracking and no internet access. Free software under the GPL-3.0 license.</string>
     <string name="privacy_policy">Privacy policy</string>
     <string name="source_code">Source code</string>
     <string name="close">Close</string>
     <string name="print">Print</string>
     <string name="bookmarks">Bookmarks</string>
-    <string name="bookmark_remove_page">Remove the bookmark from page %1$d</string>
     <string name="bookmark_page">Page %1$d</string>
     <string name="bookmark_remove">Remove bookmark</string>
     <string name="library">Library</string>
     <string name="library_empty_title">Your library is empty</string>
-    <string name="library_empty_text">Open a PDF and bookmark the page you’re reading. The book will wait for you here, at that page.</string>
+    <string name="library_empty_text">Open a PDF or EPUB and bookmark the page you’re reading. The book will wait for you here, at that page.</string>
     <string name="library_empty_hint">The bookmark button is at the top of the reader.</string>
     <string name="open_at_bookmark">Open at the bookmark</string>
     <string name="page_of">Page %1$d of %2$d</string>
@@ -48,4 +47,19 @@
     <string name="go_to_bookmark">Go to the bookmark</string>
     <string name="bookmark_here">You are here</string>
     <string name="more_options">More options</string>
+    <string name="light_mode">Light mode</string>
+    <string name="contents">Contents</string>
+    <string name="text_size">Text size</string>
+    <string name="text_smaller">Smaller text</string>
+    <string name="text_larger">Larger text</string>
+    <string name="chapter_n">Chapter %1$d</string>
+    <string name="chapter_of">Chapter %1$d of %2$d</string>
+    <string name="chapter_progress">Chapter %1$d of %2$d · %3$d%%</string>
+    <string name="chapter_at_percent">%1$s · %2$d%%</string>
+    <string name="previous_chapter">Previous chapter</string>
+    <string name="next_chapter">Next chapter</string>
+    <string name="bookmark_added_chapter">Bookmarked chapter %1$d</string>
+    <string name="bookmark_removed_chapter">Removed the bookmark from chapter %1$d</string>
+    <string name="bookmark_remove_named">Remove the bookmark: %1$s</string>
+    <string name="error_drm">This book is copy-protected (DRM) and can’t be opened.</string>
 </resources>
