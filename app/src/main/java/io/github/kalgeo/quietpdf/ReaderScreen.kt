@@ -134,20 +134,25 @@ fun ReaderScreen(
 
     // Where reading stopped is remembered as the exact scroll position, not just a page number.
     val savePosition by rememberUpdatedState(onPositionChanged)
-    var restored by remember { mutableStateOf(false) }
+    // Saveable, like the list's scroll position: when the activity is recreated (dark theme,
+    // language or font size changed), the list comes back where the reader was, and moving it
+    // to [Screen.Reader.start] again would throw away everything read since the file opened.
+    var restored by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(zoom) {
-        // The list opens on the saved page; move to the saved spot inside it as soon as the
-        // page's height on this screen is known.
-        val width = snapshotFlow { zoom.viewport.width }.first { it > 0 }
-        val start = reader.start
-        val size = doc.loadPageSize(start.page)
-        if (start.fraction > 0f) {
-            // If the page's real size differs from the estimate it opened with, let the list
-            // lay it out at that size first; otherwise the offset can run past its end.
-            withFrameNanos { }
-            zoom.restore(start, width.toFloat() * size.height / size.width)
+        if (!restored) {
+            // The list opens on the saved page; move to the saved spot inside it as soon as the
+            // page's height on this screen is known.
+            val width = snapshotFlow { zoom.viewport.width }.first { it > 0 }
+            val start = reader.start
+            val size = doc.loadPageSize(start.page)
+            if (start.fraction > 0f) {
+                // If the page's real size differs from the estimate it opened with, let the list
+                // lay it out at that size first; otherwise the offset can run past its end.
+                withFrameNanos { }
+                zoom.restore(start, width.toFloat() * size.height / size.width)
+            }
+            restored = true
         }
-        restored = true
         // While reading, save shortly after each scroll comes to rest.
         snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
             .collectLatest {
