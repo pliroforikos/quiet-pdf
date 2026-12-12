@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -22,6 +23,18 @@ import kotlinx.coroutines.withContext
 sealed interface Screen {
     data object Home : Screen
     data object Loading : Screen
+
+    /**
+     * A protected PDF waits for its password; [wrong] after a password that did not open it.
+     * [startAt] is where the open was asked to start, kept for when the password is given.
+     */
+    class Password(
+        val uri: Uri,
+        val name: String,
+        val external: Boolean,
+        val wrong: Boolean,
+        val startAt: Position?,
+    ) : Screen
 
     /** A document being read, PDF or EPUB. */
     sealed class Open(
@@ -63,17 +76,31 @@ sealed interface Screen {
 /** A book on the library shelf, with the bookmark it opens at: the one added last. */
 class ShelfItem(val book: Book, val latest: Bookmark)
 
-class ReaderViewModel(app: Application) : AndroidViewModel(app) {
+class ReaderViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
     private val store = Store.get(app)
     private val files = LibraryFiles(app)
     private val resolver get() = getApplication<Application>().contentResolver
 
-    var screen: Screen by mutableStateOf(Screen.Home)
-        private set
+    private var current: Screen by mutableStateOf(Screen.Home)
+    var screen: Screen
+        get() = current
+        private set(value) {
+            current = value
+            // Android may stop the app in the background to free memory. The open document is
+            // remembered across that, so coming back opens it again instead of the library.
+            when (value) {
+                is Screen.Open -> keepOpen(value.uri, value.external, value.name)
+                is Screen.Password -> keepOpen(value.uri, value.external, value.name)
+                Screen.Home -> saved.remove<Uri>(KEY_URI)
+                Screen.Loading -> {}
+            }
+        }
     /** The library: books with bookmarks, the most recently bookmarked first. */
     var shelf by mutableStateOf<List<ShelfItem>>(emptyList())
         private set
     var nightMode by mutableStateOf(store.nightMode)
+        private set
+    var defaultCardDismissed by mutableStateOf(store.defaultCardDismissed)
         private set
     /** The open document's bookmarks, in page order. */
     var bookmarks by mutableStateOf<List<Bookmark>>(emptyList())
@@ -93,27 +120,47 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         store.takeLegacyRecents().filter { it !in used }.forEach(::release)
         pruneLibrary()
         shelf = loadShelf()
+        // Back after Android stopped the app: reopen what was open (at the saved position; a
+        // protected PDF asks for its password again, since that is never kept).
+        saved.get<Uri>(KEY_URI)?.let {
+            open(it, saved[KEY_EXTERNAL] ?: false, name = saved[KEY_NAME], restoring = true)
+        }
+    }
+
+    private fun keepOpen(uri: Uri, external: Boolean, name: String) {
+        saved[KEY_URI] = uri
+        saved[KEY_EXTERNAL] = external
+        saved[KEY_NAME] = name
     }
 
     /**
      * Opens [uri]. [name] overrides the name the file's provider gives (the library knows its
      * books' names; its own copies have none). [startAt] overrides where reading stopped.
+     * [password] opens a protected PDF. [restoring]: reopening after the app was stopped; if
+     * that fails, go back to the library quietly.
      */
-    fun open(uri: Uri, external: Boolean = false, name: String? = null, startAt: Position? = null) {
+    fun open(
+        uri: Uri,
+        external: Boolean = false,
+        name: String? = null,
+        startAt: Position? = null,
+        password: String? = null,
+        restoring: Boolean = false,
+    ) {
         if ((screen as? Screen.Open)?.uri == uri) return
         closeDocument()
         screen = Screen.Loading
         loadJob = viewModelScope.launch {
+            val title = name ?: withContext(Dispatchers.IO) { displayName(uri) }
             try {
                 val app = getApplication<Application>()
-                val title = name ?: withContext(Dispatchers.IO) { displayName(uri) }
                 val kind = withContext(Dispatchers.IO) { sniffKind(uri) }
                 // A load can be cancelled (another file opened meanwhile). Let the open finish
                 // regardless, so its document is never dropped unclosed, then close it here.
                 val opened: Screen.Open = withContext(NonCancellable) {
                     when (kind) {
                         DocKind.Pdf -> {
-                            val doc = PdfDoc.open(app, uri)
+                            val doc = PdfDoc.open(app, uri, password)
                             val start = startFor(doc.fileId, doc.pageCount, uri, startAt)
                             doc.loadSizesFrom(start.page)
                             Screen.Reader(doc, uri, title, start, external)
@@ -135,8 +182,12 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 // Bookmarks from before the library existed: put their book on the shelf now.
                 if (bookmarks.isNotEmpty() && store.book(opened.fileId) == null) addToLibrary(opened)
             } catch (e: OpenException) {
+                if (e.reason == OpenException.Reason.Protected && PdfDoc.canOpenProtected) {
+                    screen = Screen.Password(uri, title, external, wrong = password != null, startAt = startAt)
+                    return@launch
+                }
                 screen = Screen.Home
-                error = when (e.reason) {
+                if (!restoring) error = when (e.reason) {
                     OpenException.Reason.NoAccess -> R.string.error_access
                     OpenException.Reason.Protected -> R.string.error_protected
                     OpenException.Reason.Drm -> R.string.error_drm
@@ -177,6 +228,10 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Opens a book from the library at the bookmark added last. */
     fun openBook(item: ShelfItem) = open(item.book.uri, name = item.book.name, startAt = item.latest.position)
+
+    fun cancelPassword() {
+        if (screen is Screen.Password) screen = Screen.Home
+    }
 
     fun closeDocument() {
         loadJob?.cancel()
@@ -298,6 +353,11 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         store.nightMode = nightMode
     }
 
+    fun dismissDefaultCard() {
+        defaultCardDismissed = true
+        store.defaultCardDismissed = true
+    }
+
     fun clearError() {
         error = null
     }
@@ -338,5 +398,8 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         const val COVER_WIDTH_PX = 480
         const val MIN_TEXT_ZOOM = 70
         const val MAX_TEXT_ZOOM = 220
+        const val KEY_URI = "open_uri"
+        const val KEY_EXTERNAL = "open_external"
+        const val KEY_NAME = "open_name"
     }
 }

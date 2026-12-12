@@ -19,11 +19,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.BookmarkAdd
@@ -34,6 +36,9 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -71,6 +76,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -94,10 +100,23 @@ fun LibraryScreen(
     onOpenPicker: () -> Unit,
     onOpenBook: (ShelfItem) -> Unit,
     onRemoveBook: (Book) -> Unit,
+    isDefault: Boolean,
+    showDefaultCard: Boolean,
+    onMakeDefault: () -> Unit,
+    onDismissDefaultCard: () -> Unit,
 ) {
     val snackbar = remember { SnackbarHostState() }
     var showAbout by rememberSaveable { mutableStateOf(false) }
-    if (showAbout) AboutDialog(onDismiss = { showAbout = false })
+    if (showAbout) {
+        AboutDialog(
+            isDefault = isDefault,
+            onMakeDefault = {
+                showAbout = false
+                onMakeDefault()
+            },
+            onDismiss = { showAbout = false },
+        )
+    }
     var removing by remember { mutableStateOf<Book?>(null) }
     val message = error?.let { stringResource(it) }
     LaunchedEffect(message) {
@@ -140,7 +159,10 @@ fun LibraryScreen(
                 CircularProgressIndicator()
             }
 
-            shelf.isEmpty() -> EmptyLibrary(Modifier.padding(padding))
+            shelf.isEmpty() -> Column(Modifier.padding(padding).fillMaxSize()) {
+                if (showDefaultCard) DefaultCard(onMakeDefault, onDismissDefaultCard)
+                EmptyLibrary(Modifier.weight(1f))
+            }
 
             else -> {
                 val direction = LocalLayoutDirection.current
@@ -155,6 +177,11 @@ fun LibraryScreen(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(24.dp),
                 ) {
+                    if (showDefaultCard) {
+                        item(key = "default", span = { GridItemSpan(maxLineSpan) }) {
+                            DefaultCard(onMakeDefault, onDismissDefaultCard, horizontalPadding = 0.dp)
+                        }
+                    }
                     items(shelf, key = { it.book.fileId }) { item ->
                         BookCard(item, onOpen = { onOpenBook(item) }, onRemove = { removing = item.book })
                     }
@@ -178,6 +205,40 @@ fun LibraryScreen(
                 TextButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
+    }
+}
+
+/**
+ * Offers to make Quiet PDF the app that opens PDFs. Shown above the library while it is not;
+ * the ✕ hides it for good (the same offer stays in About).
+ */
+@Composable
+private fun DefaultCard(
+    onMakeDefault: () -> Unit,
+    onDismiss: () -> Unit,
+    horizontalPadding: Dp = 16.dp,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 8.dp),
+    ) {
+        Row(Modifier.padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 4.dp)) {
+            Icon(Icons.Outlined.PictureAsPdf, null, modifier = Modifier.padding(top = 2.dp))
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(stringResource(R.string.default_card_title), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.default_card_text),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                Button(onClick = onMakeDefault, modifier = Modifier.padding(top = 12.dp)) {
+                    Text(stringResource(R.string.set_default))
+                }
+            }
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Filled.Close, stringResource(R.string.close))
+            }
+        }
     }
 }
 

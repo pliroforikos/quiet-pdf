@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -291,7 +292,7 @@ fun ReaderScreen(
                         else if (!search.active) barsWanted = !barsWanted
                     },
                     onLongPress = { at ->
-                        if (PdfDoc.canSearch) selection.selectWord(scope, at) {
+                        if (doc.canSearch) selection.selectWord(scope, at) {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         }
                     },
@@ -336,7 +337,15 @@ fun ReaderScreen(
                 onPrevious = { search.step(-1, scope, reveal) },
                 onNext = { search.step(1, scope, reveal) },
             ) else TopAppBar(
-                title = { Text(reader.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                // Smaller than the default, so more of a long name fits beside the buttons.
+                title = {
+                    Text(
+                        reader.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
@@ -375,7 +384,7 @@ fun ReaderScreen(
                     IconButton(onClick = { showBookmarks = true }) {
                         Icon(Icons.Outlined.CollectionsBookmark, stringResource(R.string.bookmarks))
                     }
-                    if (PdfDoc.canSearch) {
+                    if (doc.canSearch) {
                         IconButton(onClick = search::open) {
                             Icon(Icons.Filled.Search, stringResource(R.string.search))
                         }
@@ -392,11 +401,19 @@ fun ReaderScreen(
                         }
                         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                             DropdownMenuItem(
+                                text = { Text(stringResource(R.string.share)) },
+                                leadingIcon = { Icon(Icons.Outlined.Share, null) },
+                                onClick = {
+                                    showMenu = false
+                                    scope.launch { sharePdf(context, doc, reader.uri, reader.name) }
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.print)) },
                                 leadingIcon = { Icon(Icons.Outlined.Print, null) },
                                 onClick = {
                                     showMenu = false
-                                    printPdf(context, reader.uri, doc.copy, reader.name)
+                                    printPdf(context, doc, reader.uri, reader.name)
                                 },
                             )
                         }

@@ -8,7 +8,7 @@
     <string name="go">Μετάβαση</string>
     <string name="cancel">Άκυρο</string>
     <string name="error_open">Δεν ήταν δυνατό το άνοιγμα. Ίσως δεν είναι έγκυρο αρχείο PDF ή EPUB.</string>
-    <string name="error_protected">Το PDF προστατεύεται με κωδικό και δεν μπορεί να ανοίξει.</string>
+    <string name="error_protected">Το PDF προστατεύεται με κωδικό. Για να ανοίξει χρειάζεται Android 15, ή Android 12 έως 14 με την τελευταία ενημέρωση συστήματος Google Play (Ρυθμίσεις → Ασφάλεια).</string>
     <string name="error_access">Το αρχείο δεν είναι πια διαθέσιμο. Ίσως μετακινήθηκε ή διαγράφηκε.</string>
     <string name="search">Αναζήτηση</string>
     <string name="search_hint">Αναζήτηση στο έγγραφο</string>
@@ -60,4 +60,19 @@
     <string name="bookmark_removed_chapter">Ο σελιδοδείκτης του κεφαλαίου %1$d αφαιρέθηκε</string>
     <string name="bookmark_remove_named">Αφαίρεση σελιδοδείκτη: %1$s</string>
     <string name="error_drm">Το βιβλίο έχει προστασία αντιγραφής (DRM) και δεν μπορεί να ανοίξει.</string>
+    <string name="share">Κοινοποίηση</string>
+    <string name="share_failed">Δεν ήταν δυνατή η κοινοποίηση του PDF.</string>
+    <string name="password_title">Απαιτείται κωδικός</string>
+    <string name="password_message">Το «%1$s» προστατεύεται με κωδικό.</string>
+    <string name="password_hint">Κωδικός</string>
+    <string name="wrong_password">Λάθος κωδικός</string>
+    <string name="open">Άνοιγμα</string>
+    <string name="default_card_title">Άνοιγε τα PDF πάντα εδώ</string>
+    <string name="default_card_text">Με δύο πατήματα, τα PDF από email, Viber ή τα Αρχεία θα ανοίγουν κατευθείαν στο Quiet PDF.</string>
+    <string name="set_default">Ορισμός ως προεπιλογή</string>
+    <string name="not_default">Τα PDF δεν ανοίγουν ακόμα αυτόματα στο Quiet PDF.</string>
+    <string name="clear_defaults_hint">Διάγραψε τις προεπιλογές αυτής της εφαρμογής («Άνοιγμα από προεπιλογή») και γύρνα πίσω στο Quiet PDF.</string>
+    <string name="sample_text">Δοκιμαστική σελίδα του Quiet PDF, για την επιλογή της εφαρμογής που ανοίγει τα PDF. Μπορείς να την κλείσεις.</string>
+    <string name="default_done">Έτοιμο! Τα PDF θα ανοίγουν πλέον στο Quiet PDF.</string>
+    <string name="default_once">Για να ανοίγουν πάντα εδώ, διάλεξε «Πάντα».</string>
 </resources>

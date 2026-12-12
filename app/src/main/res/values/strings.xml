@@ -10,7 +10,7 @@
     <string name="go">Go</string>
     <string name="cancel">Cancel</string>
     <string name="error_open">Couldn’t open this file. It may not be a valid PDF or EPUB.</string>
-    <string name="error_protected">This PDF is password-protected and can\'t be opened.</string>
+    <string name="error_protected">This PDF is password-protected. Opening it needs Android 15, or Android 12 to 14 with the latest Google Play system update (Settings → Security).</string>
     <string name="error_access">The file is no longer available. It may have been moved or deleted.</string>
     <string name="search">Search</string>
     <string name="search_hint">Search in document</string>
@@ -62,4 +62,19 @@
     <string name="bookmark_removed_chapter">Removed the bookmark from chapter %1$d</string>
     <string name="bookmark_remove_named">Remove the bookmark: %1$s</string>
     <string name="error_drm">This book is copy-protected (DRM) and can’t be opened.</string>
+    <string name="share">Share</string>
+    <string name="share_failed">Couldn\'t share this PDF.</string>
+    <string name="password_title">Password required</string>
+    <string name="password_message">“%1$s” is protected with a password.</string>
+    <string name="password_hint">Password</string>
+    <string name="wrong_password">Wrong password</string>
+    <string name="open">Open</string>
+    <string name="default_card_title">Open PDFs here every time</string>
+    <string name="default_card_text">In two taps, PDFs from email, chat apps or Files open straight in Quiet PDF.</string>
+    <string name="set_default">Set as default</string>
+    <string name="not_default">PDFs don\'t open in Quiet PDF automatically yet.</string>
+    <string name="clear_defaults_hint">Clear this app\'s defaults (“Open by default”), then go back to Quiet PDF.</string>
+    <string name="sample_text">A test page from Quiet PDF, used to choose the app that opens PDFs. You can close it.</string>
+    <string name="default_done">Done! PDFs will now open in Quiet PDF.</string>
+    <string name="default_once">To open PDFs here every time, choose “Always”.</string>
 </resources>

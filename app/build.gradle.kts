@@ -22,7 +22,7 @@ android {
         applicationId = "io.github.kalgeo.quietpdf"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
+        versionCode = 9
         versionName = "1.1.0"
     }
 

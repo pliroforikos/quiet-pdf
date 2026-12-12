@@ -32,9 +32,14 @@ manager to install apps.
 **PDF**
 
 - Continuous vertical scrolling with pinch and double-tap zoom; pages are re-rendered sharper when you zoom in
-- Text search with highlighted results (Android 15 and newer)
-- Select and copy text: long-press a word, drag the handles (Android 15+)
+- Scrolling stays on one axis (up-down or sideways), so a zoomed-in column stays centred
+- Text search with highlighted results (Android 15, or 12–14 with a recent Google Play system update)
+- Select and copy text: long-press a word, drag the handles (same as search)
+- Password-protected PDFs (same as search); the password is never stored
+- Letters of fonts a PDF names but does not include (Greek, for example) still show
+- Offers to become the default app for PDFs
 - Printing, through Android's own print dialog (printers or Save as PDF)
+- Sharing, through Android's share sheet (Viber, Gmail, Bluetooth…), under the file's own name
 - Go to page, by number or with a slider
 
 **EPUB** (EPUB 2 and 3)
@@ -50,14 +55,15 @@ manager to install apps.
 - Shows up in "Open with" for PDFs and EPUBs in other apps
 - English and Greek interface
 
-Not supported: password-protected PDFs, EPUBs with copy protection (DRM), search in EPUBs,
-annotations, form filling.
+Not supported: EPUBs with copy protection (DRM), search in EPUBs, annotations, form filling.
 
 ## Requirements
 
-Android 8.0 (API 26) or newer. Text search in PDFs needs Android 15 (API 35) or newer,
-because it uses the search built into the platform PDF renderer; on older versions the
-search button is hidden and everything else works.
+Android 8.0 (API 26) or newer. Text search, selecting text and password-protected PDFs use
+what the platform PDF renderer offers: from Android 15 (API 35), and on Android 12 to 14
+once Google Play system updates have brought the PDF module to S extensions 13
+(`PdfRendererPreV`). Without it the search button is hidden, a protected PDF says what it
+needs, and everything else works.
 
 EPUBs are shown in Android's WebView with JavaScript turned off and no access to files or
 the network: a book's pages can only load what is inside the book.
@@ -102,3 +108,8 @@ the GNU General Public License version 3 as published by the Free Software Found
 This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
 without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 See [LICENSE](LICENSE) for the full text.
+
+The fonts in `app/src/main/assets/fonts`, added to PDFs that name fonts they do not include,
+are subsets of the [Liberation fonts](https://github.com/liberationfonts/liberation-fonts),
+under the SIL Open Font License 1.1 (see [OFL.txt](app/src/main/assets/fonts/OFL.txt)).
+`tools/make_fonts.py` makes them.
