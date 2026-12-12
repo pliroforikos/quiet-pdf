@@ -47,6 +47,7 @@ manager to install apps.
 - Chapter by chapter reading, scrolling down, with previous and next chapter
 - Table of contents, links between chapters, the book's own cover in the library
 - Text size from 70% to 220%
+- Sharing the book, and printing the chapter you are reading (printers or Save as PDF)
 
 **Everywhere**
 

@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.print.PrintManager
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.webkit.WebResourceRequest
@@ -44,13 +45,18 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TextDecrease
 import androidx.compose.material.icons.outlined.TextIncrease
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -140,6 +146,7 @@ fun EpubReaderScreen(
     var showBookmarks by rememberSaveable { mutableStateOf(false) }
     var showToc by rememberSaveable { mutableStateOf(false) }
     var showTextSize by rememberSaveable { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
 
     val loader = remember { ChapterLoader() }
     loader.onSettled = { fraction = it }
@@ -258,14 +265,43 @@ fun EpubReaderScreen(
                     IconButton(onClick = { showToc = true }) {
                         Icon(Icons.AutoMirrored.Outlined.List, stringResource(R.string.contents))
                     }
-                    IconButton(onClick = { showTextSize = true }) {
-                        Icon(Icons.Outlined.FormatSize, stringResource(R.string.text_size))
-                    }
                     IconButton(onClick = onToggleNightMode) {
                         Icon(
                             if (nightMode) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
                             stringResource(if (nightMode) R.string.light_mode else R.string.night_mode),
                         )
+                    }
+                    Box {
+                        IconButton(onClick = { showMenu = true }) {
+                            Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options))
+                        }
+                        val chapterName = chapterTitle(doc, chapter)
+                        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.text_size)) },
+                                leadingIcon = { Icon(Icons.Outlined.FormatSize, null) },
+                                onClick = {
+                                    showMenu = false
+                                    showTextSize = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.share)) },
+                                leadingIcon = { Icon(Icons.Outlined.Share, null) },
+                                onClick = {
+                                    showMenu = false
+                                    scope.launch { shareEpub(context, doc, reader.name) }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.print_chapter)) },
+                                leadingIcon = { Icon(Icons.Outlined.Print, null) },
+                                onClick = {
+                                    showMenu = false
+                                    loader.print(context, "${reader.name} – $chapterName")
+                                },
+                            )
+                        }
                     }
                 },
             )
@@ -449,6 +485,16 @@ private fun readerCss(night: Boolean, topPx: Int, bottomPx: Int) = buildString {
     } else {
         append("html,body{background:#FFFFFF !important;}")
     }
+    // On paper: the print service sets the margins, and the page is white whatever the theme.
+    append("@media print{")
+    append("body{max-width:none !important;padding:0 !important;}")
+    if (night) {
+        append("html,body{background:#FFFFFF !important;color:#000000 !important;}")
+        append("body *{border-color:#999999 !important;}")
+        append("a,a *{color:inherit !important;}")
+        append("img{opacity:1;}")
+    }
+    append("}")
 }
 
 private fun openExternal(context: Context, uri: Uri) {
@@ -510,6 +556,19 @@ private class ChapterLoader {
         target = at
         restoring = true
         view.reload()
+    }
+
+    /**
+     * Hands the chapter on screen to Android's print service, which shows its own dialog
+     * (printer, pages, "Save as PDF"). The page is laid out again for paper, with the print
+     * part of the reader's style: no room for the bars, and dark text on white even at night.
+     */
+    fun print(context: Context, title: String) {
+        val view = web ?: return
+        if (view.url == null) return
+        val manager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
+        val name = title.ifBlank { "EPUB" } // the print framework refuses an empty name
+        manager.print(name, view.createPrintDocumentAdapter(name), null)
     }
 
     fun zoom(percent: Int, at: Float) {

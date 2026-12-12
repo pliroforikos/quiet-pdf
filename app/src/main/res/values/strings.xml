@@ -63,7 +63,7 @@
     <string name="bookmark_remove_named">Remove the bookmark: %1$s</string>
     <string name="error_drm">This book is copy-protected (DRM) and can’t be opened.</string>
     <string name="share">Share</string>
-    <string name="share_failed">Couldn\'t share this PDF.</string>
+    <string name="share_failed">Couldn\'t share this file.</string>
     <string name="password_title">Password required</string>
     <string name="password_message">“%1$s” is protected with a password.</string>
     <string name="password_hint">Password</string>
@@ -77,4 +77,5 @@
     <string name="sample_text">A test page from Quiet PDF, used to choose the app that opens PDFs. You can close it.</string>
     <string name="default_done">Done! PDFs will now open in Quiet PDF.</string>
     <string name="default_once">To open PDFs here every time, choose “Always”.</string>
+    <string name="print_chapter">Print chapter</string>
 </resources>

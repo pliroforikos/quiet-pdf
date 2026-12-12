@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
 
-/** Hands out the copies [sharePdf] makes. Its own class, so it is not the sample's provider. */
+/** Hands out the copies [sharePdf] and [shareEpub] make. Its own class, so it is not the sample's provider. */
 class ShareProvider : FileProvider()
 
 private const val SHARE_DIR = "share"
@@ -28,15 +28,32 @@ private const val SHARE_DIR = "share"
  * made in the app's cache, since the access this app was given to the original may not reach
  * the app it goes to; the previous one is deleted on the next share.
  */
-suspend fun sharePdf(context: Context, doc: PdfDoc, uri: Uri, name: String) {
+suspend fun sharePdf(context: Context, doc: PdfDoc, uri: Uri, name: String) =
+    shareFile(context, name, "pdf", "application/pdf") { original(it, doc, uri) }
+
+/**
+ * Opens the share sheet with the EPUB attached, as it came: the app's copy of it, made when it
+ * was opened, holds the same bytes.
+ */
+suspend fun shareEpub(context: Context, doc: EpubDoc, name: String) =
+    shareFile(context, name, "epub", "application/epub+zip") { doc.file.inputStream() }
+
+/** Copies what [source] gives to the share folder, named [name].[extension], and shares it. */
+private suspend fun shareFile(
+    context: Context,
+    name: String,
+    extension: String,
+    type: String,
+    source: (Context) -> InputStream,
+) {
     val app = context.applicationContext
     val file = withContext(Dispatchers.IO) {
         try {
             val dir = File(app.cacheDir, SHARE_DIR)
             dir.deleteRecursively()
             dir.mkdirs()
-            val file = File(dir, fileName(name))
-            original(app, doc, uri).use { input -> file.outputStream().use { input.copyTo(it) } }
+            val file = File(dir, fileName(name, extension))
+            source(app).use { input -> file.outputStream().use { input.copyTo(it) } }
             file
         } catch (e: Exception) {
             null
@@ -48,7 +65,7 @@ suspend fun sharePdf(context: Context, doc: PdfDoc, uri: Uri, name: String) {
     }
     val shared = FileProvider.getUriForFile(app, "${app.packageName}.share", file)
     val send = Intent(Intent.ACTION_SEND)
-        .setType("application/pdf")
+        .setType(type)
         .putExtra(Intent.EXTRA_STREAM, shared)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     send.clipData = ClipData.newRawUri(file.name, shared)
@@ -71,11 +88,11 @@ private fun original(context: Context, doc: PdfDoc, uri: Uri): InputStream =
         ?: throw java.io.IOException("No data")
 
 /**
- * [name] as a file name: no path separators, ending in .pdf, and short enough for the file
- * system (255 bytes; a Greek letter takes two).
+ * [name] as a file name: no path separators, ending in .[extension], and short enough for the
+ * file system (255 bytes; a Greek letter takes two).
  */
-private fun fileName(name: String): String {
+private fun fileName(name: String, extension: String): String {
     var clean = name.replace(Regex("""[/\\\u0000-\u001f]"""), "_").trim()
-    if (clean.endsWith(".pdf", ignoreCase = true)) clean = clean.dropLast(4)
-    return clean.take(100).trim().ifEmpty { "document" } + ".pdf"
+    if (clean.endsWith(".$extension", ignoreCase = true)) clean = clean.dropLast(extension.length + 1)
+    return clean.take(100).trim().ifEmpty { "document" } + ".$extension"
 }

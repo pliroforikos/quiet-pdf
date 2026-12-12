@@ -61,7 +61,7 @@
     <string name="bookmark_remove_named">Αφαίρεση σελιδοδείκτη: %1$s</string>
     <string name="error_drm">Το βιβλίο έχει προστασία αντιγραφής (DRM) και δεν μπορεί να ανοίξει.</string>
     <string name="share">Κοινοποίηση</string>
-    <string name="share_failed">Δεν ήταν δυνατή η κοινοποίηση του PDF.</string>
+    <string name="share_failed">Δεν ήταν δυνατή η κοινοποίηση του αρχείου.</string>
     <string name="password_title">Απαιτείται κωδικός</string>
     <string name="password_message">Το «%1$s» προστατεύεται με κωδικό.</string>
     <string name="password_hint">Κωδικός</string>
@@ -75,4 +75,5 @@
     <string name="sample_text">Δοκιμαστική σελίδα του Quiet PDF, για την επιλογή της εφαρμογής που ανοίγει τα PDF. Μπορείς να την κλείσεις.</string>
     <string name="default_done">Έτοιμο! Τα PDF θα ανοίγουν πλέον στο Quiet PDF.</string>
     <string name="default_once">Για να ανοίγουν πάντα εδώ, διάλεξε «Πάντα».</string>
+    <string name="print_chapter">Εκτύπωση κεφαλαίου</string>
 </resources>
