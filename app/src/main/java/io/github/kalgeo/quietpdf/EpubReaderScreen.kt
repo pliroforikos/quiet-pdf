@@ -7,6 +7,12 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
 import android.print.PrintManager
 import android.view.GestureDetector
 import android.view.MotionEvent
@@ -149,6 +155,7 @@ fun EpubReaderScreen(
     var showMenu by remember { mutableStateOf(false) }
 
     val loader = remember { ChapterLoader() }
+    val printer = remember { ChapterPrinter() }
     loader.onSettled = { fraction = it }
     val night by rememberUpdatedState(nightMode)
     val systemBars = WindowInsets.systemBarsIgnoringVisibility.asPaddingValues()
@@ -298,7 +305,7 @@ fun EpubReaderScreen(
                                 leadingIcon = { Icon(Icons.Outlined.Print, null) },
                                 onClick = {
                                     showMenu = false
-                                    loader.print(context, "${reader.name} – $chapterName")
+                                    printer.print(context, doc, chapter, "${reader.name} – $chapterName")
                                 },
                             )
                         }
@@ -485,16 +492,89 @@ private fun readerCss(night: Boolean, topPx: Int, bottomPx: Int) = buildString {
     } else {
         append("html,body{background:#FFFFFF !important;}")
     }
-    // On paper: the print service sets the margins, and the page is white whatever the theme.
-    append("@media print{")
-    append("body{max-width:none !important;padding:0 !important;}")
-    if (night) {
-        append("html,body{background:#FFFFFF !important;color:#000000 !important;}")
-        append("body *{border-color:#999999 !important;}")
-        append("a,a *{color:inherit !important;}")
-        append("img{opacity:1;}")
+}
+
+/**
+ * The style added to a chapter for paper: the book's own look at its own text size, on white.
+ * The print service sets the margins.
+ */
+private const val PRINT_CSS = "html{-webkit-text-size-adjust:100%;}" +
+    "html,body{background:#FFFFFF !important;}" +
+    "body{margin:0 !important;padding:0 !important;line-height:1.6;overflow-wrap:break-word;}" +
+    "img,svg,video{max-width:100% !important;height:auto !important;}" +
+    "pre{white-space:pre-wrap;}"
+
+/**
+ * Hands a chapter to Android's print service, which shows its own dialog (printer, pages,
+ * "Save as PDF"). The chapter is laid out again in a web view of its own, never shown, at the
+ * normal text size and on white, whatever size and theme the reader is set to. That web view
+ * is locked down like the reader's: it can load nothing but the book.
+ */
+private class ChapterPrinter {
+    /** The web view laying out a chapter for the print service; kept until printing ends. */
+    private var view: WebView? = null
+
+    fun print(context: Context, doc: EpubDoc, index: Int, title: String) {
+        val manager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
+        val name = title.ifBlank { "EPUB" } // the print framework refuses an empty name
+        view?.destroy()
+        val web = WebView(context)
+        view = web
+        val done = {
+            if (view === web) view = null
+            web.destroy()
+        }
+        web.settings.apply {
+            javaScriptEnabled = false
+            allowFileAccess = false
+            allowContentAccess = false
+            cacheMode = WebSettings.LOAD_NO_CACHE
+            textZoom = 100
+        }
+        web.webViewClient = object : WebViewClient() {
+            private var started = false
+
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse =
+                serve(doc, request.url) { PRINT_CSS }
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+
+            override fun onPageFinished(view: WebView, url: String) {
+                if (started) return
+                started = true
+                manager.print(name, ReleasingAdapter(view.createPrintDocumentAdapter(name), done), null)
+            }
+        }
+        web.loadUrl(chapterUrl(doc, index, null))
     }
-    append("}")
+}
+
+/** Passes everything on to [inner], then calls [onDone] once printing is over. */
+private class ReleasingAdapter(
+    private val inner: PrintDocumentAdapter,
+    private val onDone: () -> Unit,
+) : PrintDocumentAdapter() {
+    override fun onStart() = inner.onStart()
+
+    override fun onLayout(
+        oldAttributes: PrintAttributes?,
+        newAttributes: PrintAttributes,
+        cancellationSignal: CancellationSignal?,
+        callback: LayoutResultCallback,
+        extras: Bundle?,
+    ) = inner.onLayout(oldAttributes, newAttributes, cancellationSignal, callback, extras)
+
+    override fun onWrite(
+        pages: Array<out PageRange>,
+        destination: ParcelFileDescriptor,
+        cancellationSignal: CancellationSignal?,
+        callback: WriteResultCallback,
+    ) = inner.onWrite(pages, destination, cancellationSignal, callback)
+
+    override fun onFinish() {
+        inner.onFinish()
+        onDone()
+    }
 }
 
 private fun openExternal(context: Context, uri: Uri) {
@@ -556,19 +636,6 @@ private class ChapterLoader {
         target = at
         restoring = true
         view.reload()
-    }
-
-    /**
-     * Hands the chapter on screen to Android's print service, which shows its own dialog
-     * (printer, pages, "Save as PDF"). The page is laid out again for paper, with the print
-     * part of the reader's style: no room for the bars, and dark text on white even at night.
-     */
-    fun print(context: Context, title: String) {
-        val view = web ?: return
-        if (view.url == null) return
-        val manager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
-        val name = title.ifBlank { "EPUB" } // the print framework refuses an empty name
-        manager.print(name, view.createPrintDocumentAdapter(name), null)
     }
 
     fun zoom(percent: Int, at: Float) {
